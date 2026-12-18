@@ -60,8 +60,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The app currently shows the layout and theme only;
-the screens are being added step by step.
+Open http://localhost:5173 and choose **Continue as demo organizer** to edit the sample event or add staff and their wishes. Changes are saved in this browser only; no AWS setup is needed for this demo.
 
 ## Working on the code
 
