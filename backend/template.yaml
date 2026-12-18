@@ -103,10 +103,18 @@ Resources:
             Path: /events
             Method: POST
 
+  WishValidationLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      ContentUri: shared/
+      CompatibleRuntimes: [nodejs22.x]
+
   AddStaffFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: functions/add-staff/
+      Layers:
+        - !Ref WishValidationLayer
       Handler: index.handler
       Runtime: nodejs22.x
       Environment:

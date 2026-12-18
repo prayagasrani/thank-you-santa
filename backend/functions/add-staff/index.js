@@ -1,5 +1,10 @@
 const { randomBytes } = require('node:crypto');
 
+// Lambda mounts the shared layer under /opt. Local tests use the source tree.
+const validationPath = process.env.LAMBDA_TASK_ROOT
+  ? '/opt/nodejs/wishValidation.mjs'
+  : '../../shared/nodejs/wishValidation.mjs';
+
 let client;
 async function transact(items) {
   const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
@@ -22,31 +27,6 @@ function invalid(field, message) {
   return failure(400, 'VALIDATION_ERROR', message, field);
 }
 
-function validate({ displayName, role, consent, wishes }) {
-  if (typeof displayName !== 'string' || !displayName.trim()) {
-    return invalid('displayName', 'Enter a first name or role.');
-  }
-  if (typeof role !== 'string' || !role.trim()) return invalid('role', 'Enter the staff member’s role.');
-  if (consent !== true) {
-    return failure(400, 'CONSENT_REQUIRED', 'Confirm that the staff member agreed to participate.', 'consent');
-  }
-  if (!Array.isArray(wishes)) return invalid('wishes', 'Send wishes as a list.');
-  if (wishes.length > 3) return failure(400, 'TOO_MANY_WISHES', 'Add at most three wishes.', 'wishes');
-
-  for (const [index, wish] of wishes.entries()) {
-    const field = 'wishes[' + index + ']';
-    if (typeof wish?.title !== 'string' || !wish.title.trim()) {
-      return invalid(field + '.title', 'Enter a wish title.');
-    }
-    if (!Number.isSafeInteger(wish.price) || wish.price <= 0) {
-      return invalid(field + '.price', 'Enter a positive price in whole rupees.');
-    }
-    if (wish.note != null && typeof wish.note !== 'string') {
-      return invalid(field + '.note', 'Enter a note as text.');
-    }
-  }
-}
-
 function newId() {
   return randomBytes(6).toString('base64url');
 }
@@ -67,19 +47,22 @@ function createHandler(write, tableName) {
     } catch {
       return failure(400, 'INVALID_JSON', 'Send a valid JSON body.');
     }
-    const { displayName, role, consent, wishes = [] } = input ?? {};
-    const problem = validate({ displayName, role, consent, wishes });
-    if (problem) return problem;
+    const { displayName, role, consent, submissionId, wishes = [] } = input ?? {};
+    const { validateStaffDetails, validateWishes } = await import(validationPath);
+    const problem = validateStaffDetails({ displayName, role, consent });
+    if (problem) return reply(400, problem);
 
-    const hasAffordableWish = wishes.some(wish => wish.price <= 500);
-    if (wishes.length === 3 && !hasAffordableWish) {
-      return failure(400, 'NEEDS_AFFORDABLE_WISH', 'At least one of the three wishes must cost ₹500 or less.', 'wishes');
+    if (submissionId !== undefined && (typeof submissionId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(submissionId))) {
+      return invalid('submissionId', 'Use 1–64 letters, digits, underscores or hyphens.');
     }
+
+    const { error, hasAffordableWish } = validateWishes(wishes);
+    if (error) return reply(400, { error });
 
     const PK = 'EVENT#' + eventId;
     const createdAt = new Date().toISOString();
     const staff = {
-      staffId: newId(), displayName: displayName.trim(), role: role.trim(),
+      displayName: displayName.trim(), role: role.trim(),
       status: 'OPEN', createdAt, labelCode: null,
       wishes: wishes.map(({ title, price, note }) => ({
         wishId: newId(), title: title.trim(), price, note: note?.trim() || null,
@@ -87,38 +70,46 @@ function createHandler(write, tableName) {
       hasAffordableWish,
     };
 
-    // Check ownership and insert together so a failed check never leaves a staff record.
-    try {
-      await write([
-        { ConditionCheck: {
-          TableName: tableName, Key: { PK, SK: 'META' },
-          ConditionExpression: 'organizerId = :user',
-          ExpressionAttributeValues: { ':user': claims.sub },
-          ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
-        } },
-        { Put: {
-          TableName: tableName,
-          Item: { ...staff, PK, SK: 'STAFF#' + staff.staffId, consentAt: createdAt },
-          ConditionExpression: 'attribute_not_exists(PK)',
-        } },
-      ]);
-      return reply(201, { staff });
-    } catch (error) {
-      if (error.name === 'TransactionCanceledException') {
-        const [eventCheck, insert] = error.CancellationReasons ?? [];
-        if (eventCheck?.Code === 'ConditionalCheckFailed') {
-          // ALL_OLD returns the existing event only when the key exists.
-          return eventCheck.Item?.PK
-            ? failure(403, 'NOT_ORGANIZER', 'Only the event organizer can add staff.')
-            : failure(404, 'EVENT_NOT_FOUND', 'Event not found.');
+    const checkOwner = { ConditionCheck: {
+      TableName: tableName, Key: { PK, SK: 'META' },
+      ConditionExpression: 'organizerId = :user',
+      ExpressionAttributeValues: { ':user': claims.sub },
+      ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
+    } };
+    const insert = item => ({ Put: {
+      TableName: tableName, Item: { PK, ...item },
+      ConditionExpression: 'attribute_not_exists(PK)',
+    } });
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const staffId = newId();
+      const items = [
+        checkOwner,
+        insert({ ...staff, staffId, SK: 'STAFF#' + staffId, consentAt: createdAt }),
+      ];
+      // A collision rolls back both writes. Only a successful save consumes the submission ID.
+      if (submissionId) items.push(insert({ SK: 'STAFF_REQUEST#' + submissionId, staffId }));
+      try {
+        await write(items);
+        return reply(201, { staff: { ...staff, staffId } });
+      } catch (err) {
+        if (err.name === 'TransactionCanceledException') {
+          const [owner, record, marker] = err.CancellationReasons ?? [];
+          if (owner?.Code === 'ConditionalCheckFailed') {
+            return owner.Item?.PK
+              ? failure(403, 'NOT_ORGANIZER', 'Only the event organizer can add staff.')
+              : failure(404, 'EVENT_NOT_FOUND', 'Event not found.');
+          }
+          if (marker?.Code === 'ConditionalCheckFailed') {
+            return failure(409, 'CONFLICT', 'This staff submission was already saved.', 'submissionId');
+          }
+          if (record?.Code === 'ConditionalCheckFailed') continue;
         }
-        if (insert?.Code === 'ConditionalCheckFailed') {
-          return failure(409, 'CONFLICT', 'Staff ID already exists. Please try again.');
-        }
+        console.error('Add staff failed', err.name);
+        return failure(500, 'INTERNAL', 'Could not add staff. Please try again.');
       }
-      console.error('Add staff failed', error.name);
-      return failure(500, 'INTERNAL', 'Could not add staff. Please try again.');
     }
+    return failure(409, 'CONFLICT', 'Could not allocate a staff ID. Please try again.');
   };
 }
 

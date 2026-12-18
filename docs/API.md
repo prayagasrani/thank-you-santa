@@ -142,14 +142,17 @@ Errors: `EVENT_NOT_FOUND`.
   "displayName": "Meena",
   "role": "Housekeeping",
   "consent": true,
+  "submissionId": "edd7a158-43a7-4ce7-a8a4-96379c1c25ed",
   "wishes": [ { "title": "Warm shawl", "price": 450 }, { "title": "Thermos flask", "price": 800, "note": "Steel" } ]
 }
 ```
-- `displayName` is a first name or role only. `role` is required and must be a non-blank string. `wishes` is optional.
+- `displayName` is a first name or role only. `role` is required and must be a non-blank string. `wishes` must contain 1–3 wishes.
+- After trimming surrounding whitespace, count Unicode code points. Limits are 80 for `displayName`, 50 for `role`, 100 for a wish `title` and 250 for an optional wish `note`.
+- Generate a fresh `submissionId` for each registration and reuse it for retries (1–64 ASCII letters, digits, underscores or hyphens). Reusing a saved ID in the same event returns 409 `CONFLICT` with `details.field` set to `submissionId`. Older clients may omit it but have no duplicate protection.
 - `consent` must be `true` (a checkbox confirming the staff member agreed).
 
 `201` → `{ "staff": Staff }`
-Errors: `NOT_ORGANIZER`, `CONSENT_REQUIRED`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `VALIDATION_ERROR`.
+Errors: `NOT_ORGANIZER`, `CONFLICT`, `CONSENT_REQUIRED`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `VALIDATION_ERROR`.
 
 ### `POST /events/{eventId}/staff/{staffId}/wishes`: add one wish
 ```json

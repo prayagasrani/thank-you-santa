@@ -1,5 +1,6 @@
 {
   "name": "add-staff",
+  "version": "1.0.0",
   "private": true,
   "scripts": { "test": "node --test ../../tests/add-staff.test.js" },
   "devDependencies": {
