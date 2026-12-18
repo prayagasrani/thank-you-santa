@@ -1,42 +1,17 @@
-import { useState } from 'react';
-import { Link, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
-import { api } from './api';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
-import Notice from './components/Notice';
+import RequireRole from './components/RequireRole';
+import SignIn from './pages/SignIn';
 import AddStaff from './pages/organizer/AddStaff';
 import EventSettings from './pages/organizer/EventSettings';
 
-function DemoEntry() {
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-
-  async function enter() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.signIn({ role: 'organizer' });
-      navigate('/organizer');
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
-    }
-  }
-
+function ResidentHome() {
   return (
     <section className="card stack">
-      <h1>Thank-You Santa</h1>
-      <p>Try the organizer forms with sample data. Changes are saved in this browser only.</p>
-      <Notice type="error">{error}</Notice>
-      <div><button type="button" className="button button-primary" disabled={busy} onClick={enter}>
-        {busy ? 'Opening…' : 'Continue as demo organizer'}
-      </button></div>
+      <h1>Resident home</h1>
+      <p>You’re signed in for the demo. The wish list and gift claims are coming next.</p>
     </section>
   );
-}
-
-function RequireDemoOrganizer() {
-  return api.getSession()?.role === 'organizer' ? <Outlet /> : <Navigate to="/" replace />;
 }
 
 function OrganizerHome() {
@@ -56,8 +31,11 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<DemoEntry />} />
-        <Route element={<RequireDemoOrganizer />}>
+        <Route path="/" element={<SignIn />} />
+        <Route element={<RequireRole role="resident" />}>
+          <Route path="/resident" element={<ResidentHome />} />
+        </Route>
+        <Route element={<RequireRole role="organizer" />}>
           <Route path="/organizer" element={<OrganizerHome />} />
           <Route path="/organizer/event" element={<EventSettings />} />
           <Route path="/organizer/staff/new" element={<AddStaff />} />

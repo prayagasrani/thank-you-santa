@@ -60,7 +60,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and choose **Continue as demo organizer** to edit the sample event or add staff and their wishes. Changes are saved in this browser only; no AWS setup is needed for this demo.
+Open http://localhost:5173. Choose **I’m a resident** to enter a name, flat number, and gift budget, or choose **I’m the organizer** to edit the sample event and add staff wishes. Sign out to switch roles. The resident wish list and claiming are not part of this checkpoint yet. Sign-in and data are browser-only; no AWS setup is needed for this demo.
 
 ## Working on the code
 
