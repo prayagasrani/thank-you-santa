@@ -1,0 +1,60 @@
+# Thank-You Santa 🎅
+
+> Residents of a building give the staff who work through winter a gift those staff actually asked for.
+> The app makes sure everyone gets exactly one gift, even the people with expensive wishes.
+
+## How it works
+
+1. **Setup.** The organizer creates an event (gift deadline and handover date). They talk to each staff member, get their consent and record 2–3 wishes. At least one wish must cost ₹500 or less.
+2. **Residents join.** The invite link goes to the building's WhatsApp group. Residents sign in, enter their flat number and choose a budget (₹300 / ₹500 / ₹1,000 / ₹1,500+).
+3. **Self-pick.** Each resident sees only wishes within their budget, with the hardest-to-cover staff first, and taps *"I'll get this one"*. That staff member disappears from everyone's list. If two people tap at once, only one succeeds. Each flat can claim only once.
+4. **Dropouts.** A claim with no gift dropped off within 48 hours goes back on the list, and so does one the resident releases. Nobody learns who had claimed it.
+5. **Fill the gaps.** The organizer matches the remaining staff with residents who haven't picked, hardest first. Expensive wishes become group gifts. If the budget still falls short, the dashboard shows it (e.g. *"Meena needs ₹300 more"*).
+6. **Handover.** Gifts are dropped at reception with a label code (e.g. `THANKS-12`). The organizer marks each one received and the progress bar fills up.
+
+## Architecture
+
+```
+React app (AWS Amplify Hosting)
+   │  sign-in ───────────────► Amazon Cognito (user pool)
+   │  HTTPS + ID token
+   ▼
+Amazon API Gateway (HTTP API, Cognito JWT authorizer)
+   ▼
+AWS Lambda (Node.js, one function per action)
+   ▼
+Amazon DynamoDB (single table)
+```
+
+## Repository layout
+
+| Folder | Contents |
+|---|---|
+| `frontend/` | React app: resident and organizer screens |
+| `backend/` | AWS SAM template (`template.yaml`) and Lambda functions |
+| `docs/` | API reference and data model |
+
+Key documents:
+- [docs/API.md](docs/API.md): every endpoint, its request and its response. Frontend and backend both follow this file.
+- [docs/DATA_MODEL.md](docs/DATA_MODEL.md): DynamoDB table design.
+
+## Prerequisites
+
+- Node.js 20 or newer
+- An AWS account with the [AWS CLI](https://aws.amazon.com/cli/) configured (`aws configure`)
+- [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) for deploying the backend
+
+## Deploying the backend
+
+```bash
+cd backend
+sam build
+sam deploy --guided
+```
+
+## Working on the code
+
+- `main` always holds working code. Work on a feature branch and open a pull request into `main`. A teammate reviews it before merging.
+- Push working code at least every 2–3 hours.
+- Never commit AWS keys or `.env` files (already in `.gitignore`).
+- Changes to [docs/API.md](docs/API.md) need agreement from both frontend and backend before merging.

@@ -1,0 +1,280 @@
+# API reference
+
+The frontend and backend both follow this file. If something here needs to change,
+agree on it first, then update this file in the same pull request as the code.
+
+## Basics
+
+| | |
+|---|---|
+| Base URL | API Gateway URL, given to the frontend as `VITE_API_URL` (e.g. `https://abc123.execute-api.ap-south-1.amazonaws.com/dev`) |
+| Auth | Every request sends `Authorization: Bearer <Cognito ID token>`. Without it API Gateway returns `401 {"message":"Unauthorized"}` |
+| Format | JSON in, JSON out. Dates are `YYYY-MM-DD`; timestamps are ISO 8601 UTC |
+| Money | Whole rupees as numbers (`450`, not `"₹450"`) |
+
+### Errors
+
+Every error from the app has the same shape:
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Budget must be one of 300, 500, 1000, 1500.", "details": { "field": "budget" } } }
+```
+
+- `message` is written for people and can be shown in the UI as-is.
+- `code` is for the frontend to act on (e.g. show "just taken" for `ALREADY_TAKEN`).
+- `details.field` is present when one form field is wrong.
+
+| HTTP | Common codes |
+|---|---|
+| 400 | `VALIDATION_ERROR`, `INVALID_JSON`, `CONSENT_REQUIRED`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `OVER_BUDGET` |
+| 401 | `UNAUTHORIZED` |
+| 403 | `NOT_ORGANIZER`, `NOT_A_MEMBER` |
+| 404 | `EVENT_NOT_FOUND`, `STAFF_NOT_FOUND`, `WISH_NOT_FOUND`, `NO_GIFT`, `LABEL_NOT_FOUND` |
+| 409 | `ALREADY_TAKEN`, `FLAT_ALREADY_CLAIMED`, `ALREADY_HAVE_GIFT`, `CANNOT_RELEASE`, `ALREADY_RECEIVED`, `CONFLICT` |
+| 500 | `INTERNAL` |
+
+### Rules
+
+| Rule | Value |
+|---|---|
+| Budget tiers | `300`, `500`, `1000`, `1500` (`1500` means ₹1,500+ with no upper limit) |
+| Wishes per staff member | 1–3 |
+| Affordable wish | Once a staff member has 3 wishes, at least one must be ≤ ₹500 |
+| Claims | One staff member per resident, one claim per flat |
+| Claim expiry | 48 hours after claiming, unless the gift is marked received |
+| Label codes | `THANKS-<number>`, one per staff member |
+
+## Shared objects
+
+**Event**
+```json
+{
+  "eventId": "k7m2qp9x",
+  "name": "Sunrise Towers - Winter Thank-You",
+  "giftDeadline": "2026-12-22",
+  "handoverDate": "2026-12-24",
+  "phase": "PICKING",
+  "organizerName": "Asha",
+  "isOrganizer": true,
+  "createdAt": "2026-12-18T09:30:00.000Z"
+}
+```
+`phase` is `PICKING`, or `ASSIGNED` after Fill the gaps has run.
+The invite link only needs the `eventId` (for example `https://<app>/join/k7m2qp9x`).
+
+**Membership**
+```json
+{ "eventId": "k7m2qp9x", "displayName": "Arjun", "flat": "A-101", "budget": 500, "joinedAt": "2026-12-18T10:00:00.000Z" }
+```
+
+**Wish**
+```json
+{ "wishId": "w8kq2a", "title": "Warm shawl", "price": 450, "note": null }
+```
+
+**Staff (organizer view)**
+```json
+{
+  "staffId": "a3f9kq",
+  "displayName": "Meena",
+  "role": "Housekeeping",
+  "status": "OPEN",
+  "wishes": [ { "wishId": "w8kq2a", "title": "Warm shawl", "price": 450, "note": null } ],
+  "hasAffordableWish": true,
+  "labelCode": null,
+  "createdAt": "2026-12-18T09:40:00.000Z"
+}
+```
+`status` is `OPEN`, `CLAIMED`, `ASSIGNED` or `RECEIVED`. Nobody, not even the organizer,
+can see which resident is buying for which staff member.
+
+**Gift** (what a resident is buying)
+```json
+{
+  "staffId": "a3f9kq",
+  "displayName": "Meena",
+  "role": "Housekeeping",
+  "wish": { "wishId": "w8kq2a", "title": "Warm shawl", "price": 450, "note": null },
+  "labelCode": "THANKS-12",
+  "status": "CLAIMED",
+  "source": "SELF_PICK",
+  "expiresAt": "2026-12-20T10:05:00.000Z",
+  "canRelease": true,
+  "group": null
+}
+```
+- `status`: `CLAIMED` (resident picked), `ASSIGNED` (Fill the gaps matched them) or `RECEIVED`.
+- `source`: `SELF_PICK` or `FILL_GAPS`.
+- `group` is `null` for a normal gift. For a group gift it looks like this:
+  `{ "myShare": 900, "total": 1800, "partners": ["Arjun"] }`, shown as *"You and Arjun are sharing"*.
+  Everyone in a group uses the same label code.
+
+---
+
+## Events
+
+### `POST /events`: create an event
+Any signed-in user can create one, and that user becomes its organizer.
+```json
+{ "name": "Sunrise Towers - Winter Thank-You", "giftDeadline": "2026-12-22", "handoverDate": "2026-12-24" }
+```
+`201` → `{ "event": Event }`
+Errors: `VALIDATION_ERROR` (missing field, bad date, handover before deadline).
+
+### `GET /events`: my events
+`200` →
+```json
+{ "organizing": [ Event ], "joined": [ { "event": Event, "membership": Membership } ] }
+```
+
+### `GET /events/{eventId}`: one event
+For the join screen, which opens from the invite link. Any signed-in user can call it.
+`200` → `{ "event": Event, "membership": Membership | null }`
+Errors: `EVENT_NOT_FOUND`.
+
+---
+
+## Staff and wishes (organizer only)
+
+### `POST /events/{eventId}/staff`: add a staff member
+```json
+{
+  "displayName": "Meena",
+  "role": "Housekeeping",
+  "consent": true,
+  "wishes": [ { "title": "Warm shawl", "price": 450 }, { "title": "Thermos flask", "price": 800, "note": "Steel" } ]
+}
+```
+- `displayName` is a first name or role only. `role` and `wishes` are optional.
+- `consent` must be `true` (a checkbox confirming the staff member agreed).
+
+`201` → `{ "staff": Staff }`
+Errors: `NOT_ORGANIZER`, `CONSENT_REQUIRED`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `VALIDATION_ERROR`.
+
+### `POST /events/{eventId}/staff/{staffId}/wishes`: add one wish
+```json
+{ "title": "Woollen blanket", "price": 1800, "note": "Double bed size" }
+```
+`201` → `{ "staff": Staff }` (with the full updated wish list)
+Errors: `NOT_ORGANIZER`, `STAFF_NOT_FOUND`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `VALIDATION_ERROR`.
+
+### `GET /events/{eventId}/staff`: dashboard
+`200` →
+```json
+{
+  "staff": [ Staff ],
+  "summary": { "total": 5, "open": 1, "claimed": 2, "assigned": 1, "received": 1, "missingAffordableWish": 0 },
+  "shortfalls": [ { "staffId": "a3f9kq", "displayName": "Meena", "wishTitle": "Woollen blanket", "needed": 300 } ]
+}
+```
+- Progress bar: `received` of `total` ("1 of 5 gifts ready").
+- `shortfalls` is empty until Fill the gaps finds a wish that the available budgets can't cover. Show it as *"Meena needs ₹300 more"*.
+
+Errors: `NOT_ORGANIZER`.
+
+---
+
+## Residents
+
+### `POST /events/{eventId}/join`: join or update my details
+```json
+{ "flat": "A-101", "budget": 500, "displayName": "Arjun" }
+```
+- `displayName` is optional; the default is the name from sign-in.
+- `flat` is stored upper-case without spaces (`" a-101 "` → `"A-101"`).
+- Call it again to change budget or flat. The flat can't change while holding a gift.
+
+`200` → `{ "event": Event, "membership": Membership }`
+Errors: `EVENT_NOT_FOUND`, `VALIDATION_ERROR` (`details.field` is `flat` or `budget`).
+
+### `GET /events/{eventId}/me`: my status and my gift
+`200` → `{ "event": Event, "membership": Membership | null, "gift": Gift | null }`
+`membership: null` means "not joined yet": send the user to the join screen.
+
+### `GET /events/{eventId}/wishes`: the pick list
+Contains only staff nobody is buying for yet, and only wishes within my budget. Staff with
+no wish in my budget are left out. The hardest-to-cover staff come first.
+
+`200` →
+```json
+{
+  "phase": "PICKING",
+  "budget": 500,
+  "staff": [
+    { "staffId": "a3f9kq", "displayName": "Meena", "role": "Housekeeping",
+      "wishes": [ { "wishId": "w8kq2a", "title": "Warm shawl", "price": 450, "note": null } ] }
+  ]
+}
+```
+Errors: `NOT_A_MEMBER` (join first), `EVENT_NOT_FOUND`.
+
+---
+
+## Claiming
+
+### `POST /events/{eventId}/claims`: "I'll get this one"
+```json
+{ "staffId": "a3f9kq", "wishId": "w8kq2a" }
+```
+`201` → `{ "gift": Gift }`
+
+| Error | HTTP | Show the user |
+|---|---|---|
+| `ALREADY_TAKEN` | 409 | "Someone just picked Meena. Choose another." Then reload the list |
+| `FLAT_ALREADY_CLAIMED` | 409 | "Your flat is already buying a gift." |
+| `ALREADY_HAVE_GIFT` | 409 | "You're already buying for someone." |
+| `OVER_BUDGET` | 400 | "This wish is above your budget." |
+| `NOT_A_MEMBER` | 403 | Send to the join screen |
+| `STAFF_NOT_FOUND` / `WISH_NOT_FOUND` | 404 | Reload the list |
+
+### `DELETE /events/{eventId}/claims/mine`: release my gift
+The staff member goes back on everyone's list. Nobody learns who released them.
+`200` → `{ "released": true }`
+Errors: `NO_GIFT`, `CANNOT_RELEASE` (already received, or part of a group gift).
+
+---
+
+## Organizer actions
+
+### `POST /events/{eventId}/fill-gaps`: match everyone left
+No body. Matches the remaining open staff with residents who haven't picked yet, hardest
+staff first, best budget fit. Expensive wishes become group gifts. Sets the event `phase` to `ASSIGNED`.
+Safe to run again, for example after more claims expire.
+
+`200` →
+```json
+{
+  "assigned": 3,
+  "groupGifts": 1,
+  "shortfalls": [ { "staffId": "a3f9kq", "displayName": "Meena", "wishTitle": "Woollen blanket", "needed": 300 } ]
+}
+```
+Errors: `NOT_ORGANIZER`.
+
+### `POST /events/{eventId}/received`: mark a gift received at reception
+```json
+{ "labelCode": "THANKS-12" }
+```
+Case and spaces are ignored (`" thanks-12 "` works).
+`200` → `{ "staff": Staff }`
+Errors: `NOT_ORGANIZER`, `LABEL_NOT_FOUND`, `ALREADY_RECEIVED`.
+
+---
+
+## Endpoint summary
+
+| Method | Path | Who |
+|---|---|---|
+| POST | `/events` | anyone signed in |
+| GET | `/events` | anyone signed in |
+| GET | `/events/{eventId}` | anyone signed in |
+| POST | `/events/{eventId}/staff` | organizer |
+| POST | `/events/{eventId}/staff/{staffId}/wishes` | organizer |
+| GET | `/events/{eventId}/staff` | organizer |
+| POST | `/events/{eventId}/join` | anyone signed in |
+| GET | `/events/{eventId}/me` | anyone signed in |
+| GET | `/events/{eventId}/wishes` | member |
+| POST | `/events/{eventId}/claims` | member |
+| DELETE | `/events/{eventId}/claims/mine` | member |
+| POST | `/events/{eventId}/fill-gaps` | organizer |
+| POST | `/events/{eventId}/received` | organizer |

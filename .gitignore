@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Secrets — never commit these (plan rule 6)
+.env
+.env.*
+!.env.example
+*.pem
+credentials
+credentials.csv
+*_accessKeys.csv
+
+# Build output
+dist/
+build/
+coverage/
+.aws-sam/
+
+# Amplify generated config
+amplify_outputs*.json
+aws-exports.js
+.amplify/
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
