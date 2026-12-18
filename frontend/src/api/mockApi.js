@@ -1,0 +1,157 @@
+// Mock backend: behaves like the real API but keeps data in the browser.
+import { seedState } from '../mockData';
+import { validateStaff } from '../utils/validation';
+import { ApiError } from './errors';
+
+const STORE_KEY = 'tys-mock-state-v1';
+const SESSION_KEY = 'tys-session'; // per tab, so each tab can be a different person
+
+let memoryState = null;
+let memorySession = null;
+
+const wait = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
+const clone = (value) => JSON.parse(JSON.stringify(value));
+const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+// ---------- storage ----------
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    /* storage blocked: fall back to memory */
+  }
+  return memoryState ? clone(memoryState) : clone(seedState);
+}
+
+function save(state) {
+  memoryState = clone(state);
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  } catch {
+    /* ignore */
+  }
+}
+
+function readSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    /* ignore */
+  }
+  return memorySession;
+}
+
+function writeSession(session) {
+  memorySession = session;
+  try {
+    if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------- helpers ----------
+function requireRole(state, role) {
+  const session = readSession();
+  if (!session) throw new ApiError('NOT_SIGNED_IN', 'Please sign in again.');
+  if (session.role !== role) throw new ApiError('FORBIDDEN', 'You don’t have access to this.');
+  if (role === 'resident') {
+    const me = state.residents.find((r) => r.id === session.userId);
+    if (!me) throw new ApiError('NOT_SIGNED_IN', 'Please sign in again.');
+    return me;
+  }
+  return null;
+}
+
+// ---------- session ----------
+export function getSession() {
+  const session = readSession();
+  if (!session) return null;
+  if (session.role === 'organizer') return { role: 'organizer', user: { name: 'Organizer' } };
+  const user = load().residents.find((r) => r.id === session.userId);
+  return user ? { role: 'resident', user } : null;
+}
+
+export async function signIn({ role, name, flat, budget }) {
+  await wait();
+  if (role === 'organizer') {
+    writeSession({ role: 'organizer' });
+    return getSession();
+  }
+  if (!name?.trim() || !flat?.trim()) throw new ApiError('INVALID', 'Enter your name and flat number.');
+  const state = load();
+  const cleanFlat = flat.trim().toUpperCase();
+  let me = state.residents.find(
+    (r) => r.name.toLowerCase() === name.trim().toLowerCase() && r.flat === cleanFlat,
+  );
+  if (!me) {
+    me = { id: newId('r'), name: name.trim(), flat: cleanFlat, budget: Number(budget) };
+    state.residents.push(me);
+  } else if (budget) {
+    me.budget = Number(budget);
+  }
+  save(state);
+  writeSession({ role: 'resident', userId: me.id });
+  return getSession();
+}
+
+export async function signOut() {
+  writeSession(null);
+}
+
+export async function getDemoResidents() {
+  return load().residents;
+}
+
+// ---------- event ----------
+export async function getEvent() {
+  await wait(100);
+  return load().event;
+}
+
+export async function updateEvent(details) {
+  await wait();
+  const state = load();
+  requireRole(state, 'organizer');
+  if (!details.name?.trim()) throw new ApiError('INVALID', 'Give the event a name.');
+  state.event = {
+    ...state.event,
+    name: details.name.trim(),
+    giftDeadline: details.giftDeadline,
+    handoverDate: details.handoverDate,
+    perFlatLimit: Math.max(1, Number(details.perFlatLimit) || 1),
+  };
+  save(state);
+  return state.event;
+}
+
+// ---------- staff and wishes (organizer) ----------
+export async function addStaff(input) {
+  await wait();
+  const state = load();
+  requireRole(state, 'organizer');
+  const problem = validateStaff(input);
+  if (problem) throw new ApiError('INVALID', problem);
+
+  const id = newId('st');
+  const member = {
+    id,
+    name: input.name.trim(),
+    role: input.role.trim(),
+    createdAt: Date.now(),
+    status: 'open',
+    claimedWishId: null,
+    claimedBy: [],
+    claimExpiresAt: null,
+    labelCode: null,
+    wishes: input.wishes
+      .filter((w) => w.item?.trim())
+      .map((w, i) => ({ id: `${id}-w${i + 1}`, item: w.item.trim(), price: Number(w.price) })),
+  };
+  state.staff.push(member);
+  save(state);
+  return member;
+}
