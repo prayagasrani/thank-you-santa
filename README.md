@@ -52,6 +52,17 @@ sam build
 sam deploy --guided
 ```
 
+## Running the frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The app currently shows the layout and theme only;
+the screens are being added step by step.
+
 ## Working on the code
 
 - `main` always holds working code. Work on a feature branch and open a pull request into `main`. A teammate reviews it before merging.
