@@ -145,7 +145,7 @@ Errors: `EVENT_NOT_FOUND`.
   "wishes": [ { "title": "Warm shawl", "price": 450 }, { "title": "Thermos flask", "price": 800, "note": "Steel" } ]
 }
 ```
-- `displayName` is a first name or role only. `role` and `wishes` are optional.
+- `displayName` is a first name or role only. `role` is required and must be a non-blank string. `wishes` is optional.
 - `consent` must be `true` (a checkbox confirming the staff member agreed).
 
 `201` → `{ "staff": Staff }`

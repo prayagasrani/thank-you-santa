@@ -38,7 +38,7 @@ belongs to one event shares a partition key, so one Query loads a whole event.
 |---|---|---|
 | staffId | `a3f9kq` | |
 | displayName | `Meena` | First name or role only |
-| role | `Housekeeping` | Optional |
+| role | `Housekeeping` | Required, trimmed text |
 | wishes | `[{wishId, title, price, note}]` | 1–3 wishes, at least one ≤ ₹500 |
 | status | `OPEN` | `OPEN`, `CLAIMED`, `ASSIGNED`, `RECEIVED` |
 | consentAt | ISO timestamp | When the organizer confirmed consent |
