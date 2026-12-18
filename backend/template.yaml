@@ -1,0 +1,35 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Thank-You Santa backend (AWS SAM). Design notes in docs/DATA_MODEL.md
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    Description: Stage name, used in resource names
+
+Resources:
+  SantaTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub thank-you-santa-${Stage}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: PK, AttributeType: S }
+        - { AttributeName: SK, AttributeType: S }
+        - { AttributeName: GSI1PK, AttributeType: S }
+        - { AttributeName: GSI1SK, AttributeType: S }
+      KeySchema:
+        - { AttributeName: PK, KeyType: HASH }
+        - { AttributeName: SK, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - { AttributeName: GSI1PK, KeyType: HASH }
+            - { AttributeName: GSI1SK, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+
+Outputs:
+  TableName:
+    Description: DynamoDB table name
+    Value: !Ref SantaTable
