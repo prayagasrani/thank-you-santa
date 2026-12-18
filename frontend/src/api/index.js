@@ -1,2 +1,3 @@
-// C5 uses browser demo data only. Screens import this adapter, not the mock directly.
+// Screens use this adapter. Sign-in and event data are browser-only for now.
 export * as api from './mockApi';
+export const isMock = true;
