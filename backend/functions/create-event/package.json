@@ -1,0 +1,9 @@
+{
+  "name": "create-event",
+  "private": true,
+  "scripts": { "test": "node --test ../../tests/create-event.test.js" },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.750.0",
+    "@aws-sdk/lib-dynamodb": "^3.750.0"
+  }
+}
