@@ -1,5 +1,9 @@
 const { randomBytes } = require('node:crypto');
 
+const eventDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
 let client;
 async function saveEvent(item) {
   const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
@@ -45,15 +49,21 @@ function createHandler(save) {
 
     const { name, giftDeadline, handoverDate } = input ?? {};
     if (typeof name !== 'string' || !name.trim()) return invalid('name', 'Enter an event name.');
+    const eventName = name.trim();
+    if ([...eventName].length > 80) return invalid('name', 'Event name must be 80 characters or fewer.');
     if (!validDate(giftDeadline)) return invalid('giftDeadline', 'Enter a valid deadline in YYYY-MM-DD format.');
     if (!validDate(handoverDate)) return invalid('handoverDate', 'Enter a valid handover date in YYYY-MM-DD format.');
+    const now = new Date();
+    const today = eventDate.format(now);
+    if (giftDeadline < today) return invalid('giftDeadline', 'Gift deadline cannot be in the past.');
+    if (handoverDate < today) return invalid('handoverDate', 'Handover date cannot be in the past.');
     if (handoverDate < giftDeadline) return invalid('handoverDate', 'Handover must be on or after the gift deadline.');
 
-    const createdAt = new Date().toISOString();
+    const createdAt = now.toISOString();
     for (let attempt = 0; attempt < 3; attempt++) {
       const eventId = randomBytes(6).toString('base64url');
       const event = {
-        eventId, name: name.trim(), giftDeadline, handoverDate, phase: 'PICKING',
+        eventId, name: eventName, giftDeadline, handoverDate, phase: 'PICKING',
         organizerName: claims.name?.trim() || 'Organizer', createdAt,
       };
       try {
