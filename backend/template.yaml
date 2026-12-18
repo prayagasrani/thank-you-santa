@@ -83,6 +83,26 @@ Resources:
               audience:
                 - !Ref UserPoolClient
 
+  CreateEventFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/create-event/
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SantaTable
+      Events:
+        CreateEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events
+            Method: POST
+
 Outputs:
   ApiUrl:
     Description: Frontend VITE_API_URL

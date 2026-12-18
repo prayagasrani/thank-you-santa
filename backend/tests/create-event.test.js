@@ -2,6 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHandler } = require('../functions/create-event');
 
+// Midnight on December 20 in India, while UTC is still December 19.
+test.beforeEach(t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-19T18:30:00Z') });
+});
+
 const input = { name: ' Sunrise ', giftDeadline: '2026-12-22', handoverDate: '2026-12-24' };
 const claims = { sub: 'user1', name: 'Asha', token_use: 'id' };
 function request(data, identity = claims) {
@@ -33,7 +38,8 @@ test('stores organizer and index keys and returns only public event fields', asy
 });
 
 for (const [field, value] of [
-  ['name', '  '], ['name', 42], ['giftDeadline', undefined],
+  ['giftDeadline', '2026-12-19'], ['handoverDate', '2026-12-19'],
+  ['name', '  '], ['name', 42], ['name', 'a'.repeat(81)], ['giftDeadline', undefined],
   ['giftDeadline', '2026-02-29'], ['handoverDate', '2026-12-21'],
   ['handoverDate', '2026-13-01'], ['handoverDate', '24/12/2026'],
 ]) {
@@ -45,6 +51,20 @@ for (const [field, value] of [
     assert.equal(error.details.field, field);
   });
 }
+
+test('accepts 80 characters after trimming and counts an emoji once', async () => {
+  const name = 'a'.repeat(79) + '🎁';
+  const result = await createHandler(() => {})(request({ ...input, name: ' ' + name + ' ' }));
+  assert.equal(result.statusCode, 201);
+  assert.equal(JSON.parse(result.body).event.name, name);
+});
+
+test('allows both dates to be today in India', async () => {
+  const result = await createHandler(() => {})(request({
+    ...input, giftDeadline: '2026-12-20', handoverDate: '2026-12-20',
+  }));
+  assert.equal(result.statusCode, 201);
+});
 
 test('rejects invalid JSON and missing or wrong tokens', async () => {
   const handler = createHandler(assert.fail);
