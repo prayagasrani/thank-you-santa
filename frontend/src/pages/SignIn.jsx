@@ -3,11 +3,13 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { api, isMock } from '../api';
 import Notice from '../components/Notice';
 import { rupees } from '../utils/format';
+import { useAuth } from '../auth/AuthProvider';
 
 const BUDGETS = [300, 500, 1000, 1500];
 
 export default function SignIn() {
   const navigate = useNavigate();
+  const { account } = useAuth();
   const [role, setRole] = useState('resident');
   const [form, setForm] = useState({ name: '', flat: '', budget: 500 });
   const [demoResidents, setDemoResidents] = useState([]);
@@ -15,8 +17,8 @@ export default function SignIn() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (isMock) api.getDemoResidents().then(setDemoResidents);
-  }, []);
+    if (isMock && !account) api.getDemoResidents().then(setDemoResidents);
+  }, [account]);
 
   const session = api.getSession();
   if (session) return <Navigate to={session.role === 'organizer' ? '/organizer' : '/resident'} replace />;
@@ -43,6 +45,7 @@ export default function SignIn() {
       </div>
 
       <div className="card">
+        <p className="hint">{account ? `Signed in as ${account.name}. Choose a role for the local demo.` : 'Demo sign-in — Cognito is not configured.'}</p>
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={role === 'resident'} className={`tab ${role === 'resident' ? 'active' : ''}`} onClick={() => setRole('resident')}>
             I’m a resident
@@ -59,13 +62,13 @@ export default function SignIn() {
             className="form"
             onSubmit={(e) => {
               e.preventDefault();
-              submit({ role: 'resident', ...form });
+              submit({ role: 'resident', ...form, name: account?.name ?? form.name });
             }}
           >
-            <div className="field">
+            {!account && <div className="field">
               <label htmlFor="name">Your name</label>
               <input id="name" value={form.name} onChange={update('name')} autoComplete="given-name" required />
-            </div>
+            </div>}
             <div className="field">
               <label htmlFor="flat">Flat number</label>
               <input id="flat" value={form.flat} onChange={update('flat')} placeholder="e.g. B-304" required />
@@ -95,7 +98,7 @@ export default function SignIn() {
         )}
       </div>
 
-      {isMock && role === 'resident' && demoResidents.length > 0 && (
+      {isMock && !account && role === 'resident' && demoResidents.length > 0 && (
         <div className="card">
           <h2>Demo: sign in as a sample resident</h2>
           <p className="muted">Tip: open a second tab as another resident to see what happens when two people pick the same person.</p>
