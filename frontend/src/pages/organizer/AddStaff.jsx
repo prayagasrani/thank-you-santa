@@ -88,7 +88,7 @@ export default function AddStaff() {
               />
             </div>
           ))}
-          <span className="hint">Titles can be up to {LIMITS.title} characters. If you add {MAX_WISHES} wishes, at least one must cost ₹{AFFORDABLE_LIMIT} or less.</span>
+          <span className="hint">Titles can be up to {LIMITS.title} characters. At least one wish must cost ₹{AFFORDABLE_LIMIT} or less.</span>
         </div>
 
         <label className="checkbox">

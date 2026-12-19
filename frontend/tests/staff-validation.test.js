@@ -10,8 +10,10 @@ const row = price => ({ item: ' Shawl ', price: String(price) });
 
 for (const [description, rows, code] of [
   ['blank rows', [blank, blank, blank], 'VALIDATION_ERROR'],
-  ['one expensive wish', [row(900)]],
-  ['two expensive wishes with an empty row', [row(900), blank, row(800)]],
+  ['one wish at the limit', [row(500)]],
+  ['one expensive wish', [row(501)], 'NEEDS_AFFORDABLE_WISH'],
+  ['two wishes with one below the limit', [row(900), blank, row(499)]],
+  ['two expensive wishes with an empty row', [row(900), blank, row(800)], 'NEEDS_AFFORDABLE_WISH'],
   ['three wishes with one at the limit', [row(900), row(500), row(800)]],
   ['three expensive wishes', [row(501), row(800), row(900)], 'NEEDS_AFFORDABLE_WISH'],
   ['four wishes', [1, 2, 3, 4].map(row), 'TOO_MANY_WISHES'],

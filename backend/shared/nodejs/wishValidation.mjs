@@ -51,8 +51,8 @@ function validateWishes(wishes) {
   }
 
   const hasAffordableWish = wishes.some(wish => wish.price <= AFFORDABLE_LIMIT);
-  if (wishes.length === MAX_WISHES && !hasAffordableWish) {
-    return invalid('wishes', 'At least one of the three wishes must cost ₹500 or less.', 'NEEDS_AFFORDABLE_WISH');
+  if (!hasAffordableWish) {
+    return invalid('wishes', `At least one wish must cost ₹${AFFORDABLE_LIMIT} or less.`, 'NEEDS_AFFORDABLE_WISH');
   }
   return { hasAffordableWish };
 }
