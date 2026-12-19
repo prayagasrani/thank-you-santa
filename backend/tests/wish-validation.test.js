@@ -10,8 +10,9 @@ const existing = [
   { wishId: 'w2', title: 'Thermos', price: 700 },
 ];
 
-test('an affordable wish is required only when the list reaches three', () => {
-  assert.deepEqual(validateWishes(existing), { hasAffordableWish: false });
+test('an affordable wish is required for every list size', () => {
+  assert.equal(validateWishes(existing.slice(0, 1)).error.code, 'NEEDS_AFFORDABLE_WISH');
+  assert.equal(validateWishes(existing).error.code, 'NEEDS_AFFORDABLE_WISH');
   const third = { title: 'Shawl', price: 501 };
   assert.equal(validateWishes([...existing, third]).error.code, 'NEEDS_AFFORDABLE_WISH');
   assert.deepEqual(validateWishes([...existing, { ...third, price: 500 }]), { hasAffordableWish: true });

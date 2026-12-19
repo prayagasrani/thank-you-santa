@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHandler } = require('../functions/add-staff');
 
-const staff = { displayName: ' Meena ', role: 'Housekeeping', consent: true, wishes: [{ title: 'Scarf', price: 600 }] };
+const staff = { displayName: ' Meena ', role: 'Housekeeping', consent: true, wishes: [{ title: 'Scarf', price: 450 }] };
 const wish = { title: ' Shawl ', price: 500 };
 const claims = { sub: 'organizer1', token_use: 'id' };
 
@@ -66,23 +66,23 @@ test('accepts a base64 request with one wish', async () => {
   assert.equal(staff.role, 'Housekeeping');
   assert.equal(staff.wishes.length, 1);
   assert.equal(staff.wishes[0].title, 'Scarf');
-  assert.equal(staff.hasAffordableWish, false);
+  assert.equal(staff.hasAffordableWish, true);
 });
 
-test('rejects three wishes above ₹500 before writing', async () => {
-  const wishes = [501, 700, 900].map(price => ({ title: 'Gift ' + price, price }));
-  const result = await createHandler(assert.fail)(request({ ...staff, wishes }));
-  checkError(result, 400, 'NEEDS_AFFORDABLE_WISH', 'wishes');
-});
+for (const prices of [[501], [501, 700], [501, 700, 900]]) {
+  test('rejects prices ' + prices.join(', ') + ' before writing', async () => {
+    const wishes = prices.map(price => ({ title: 'Gift ' + price, price }));
+    const result = await createHandler(assert.fail)(request({ ...staff, wishes }));
+    checkError(result, 400, 'NEEDS_AFFORDABLE_WISH', 'wishes');
+  });
+}
 
-for (const [prices, affordable] of [
-  [[501], false], [[501, 700], false], [[700, 500, 900], true], [[499, 700, 900], true],
-]) {
+for (const prices of [[500], [700, 500], [700, 500, 900], [499, 700, 900]]) {
   test('accepts wish prices ' + prices.join(', '), async () => {
     const wishes = prices.map(price => ({ title: 'Gift ' + price, price }));
     const result = await createHandler(() => {})(request({ ...staff, wishes }));
     assert.equal(result.statusCode, 201);
-    assert.equal(JSON.parse(result.body).staff.hasAffordableWish, affordable);
+    assert.equal(JSON.parse(result.body).staff.hasAffordableWish, true);
   });
 }
 
