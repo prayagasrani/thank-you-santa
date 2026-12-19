@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../api';
 import Notice from '../../components/Notice';
-import { AFFORDABLE_LIMIT, MAX_WISHES, validateStaff } from '../../utils/validation';
+import { AFFORDABLE_LIMIT, MAX_WISHES, LIMITS, formWishes, validateStaff } from '../../utils/validation';
 
-const emptyWishes = () => Array.from({ length: MAX_WISHES }, () => ({ item: '', price: '' }));
+const emptyWishes = () => Array.from({ length: MAX_WISHES }, () => ({ item: '', price: '', note: '' }));
 
 export default function AddStaff() {
+  const saving = useRef(false);
+  const submissionId = useRef(null);
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', role: '', consent: false });
   const [wishes, setWishes] = useState(emptyWishes);
@@ -19,16 +21,21 @@ export default function AddStaff() {
 
   async function submit(e, addAnother) {
     e.preventDefault();
-    const input = { ...form, wishes };
+    if (saving.current) return;
+    const input = { ...form, wishes: formWishes(wishes) };
     const problem = validateStaff(input);
     if (problem) {
       setError(problem);
       return;
     }
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
-      await api.addStaff(input);
+      // Retain this ID on failure so a retry cannot create a second record.
+      submissionId.current ??= crypto.randomUUID();
+      await api.addStaff({ ...input, submissionId: submissionId.current });
+      submissionId.current = null;
       if (addAnother) {
         setForm({ name: '', role: '', consent: false });
         setWishes(emptyWishes());
@@ -40,6 +47,7 @@ export default function AddStaff() {
     } catch (err) {
       setError(err.message);
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
@@ -48,32 +56,39 @@ export default function AddStaff() {
     <div className="stack">
       <div className="page-head">
         <h1>Add a staff member</h1>
-        <p>Ask them what would help this winter, and write down 2–3 options.</p>
+        <p>Ask what would help this winter. Add at least one wish to register them.</p>
       </div>
 
       <form className="card form" onSubmit={(e) => submit(e, false)}>
         <Notice type="error" onClose={() => setError(null)}>{error}</Notice>
 
         <div className="field">
-          <label htmlFor="staff-name">Name to show</label>
+          <label htmlFor="staff-name">Name to show (up to {LIMITS.displayName} characters)</label>
           <input id="staff-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Ramesh" />
           <span className="hint">First name only, or their role if they prefer.</span>
         </div>
 
         <div className="field">
-          <label htmlFor="staff-role">Role</label>
+          <label htmlFor="staff-role">Role (up to {LIMITS.role} characters)</label>
           <input id="staff-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} placeholder="e.g. Security (night shift)" />
         </div>
 
         <div className="field">
-          <span className="field-label">Wishes (up to {MAX_WISHES})</span>
+          <span className="field-label">Wishes (1–{MAX_WISHES} required)</span>
           {wishes.map((w, i) => (
             <div key={i} className="wish-row">
               <input aria-label={`Wish ${i + 1}`} value={w.item} onChange={(e) => updateWish(i, 'item', e.target.value)} placeholder={i === 0 ? 'e.g. Warm jacket, size L' : 'Optional'} />
               <input aria-label={`Wish ${i + 1} price in rupees`} type="number" min="1" inputMode="numeric" value={w.price} onChange={(e) => updateWish(i, 'price', e.target.value)} placeholder="₹" />
+              <input
+                style={{ gridColumn: '1 / -1' }}
+                aria-label={`Wish ${i + 1} note`}
+                value={w.note}
+                onChange={(e) => updateWish(i, 'note', e.target.value)}
+                placeholder={`Optional note (up to ${LIMITS.note} characters)`}
+              />
             </div>
           ))}
-          <span className="hint">At least one wish must cost ₹{AFFORDABLE_LIMIT} or less.</span>
+          <span className="hint">Titles can be up to {LIMITS.title} characters. At least one wish must cost ₹{AFFORDABLE_LIMIT} or less.</span>
         </div>
 
         <label className="checkbox">

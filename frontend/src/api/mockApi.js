@@ -137,9 +137,14 @@ export async function addStaff(input) {
   const problem = validateStaff(input);
   if (problem) throw new ApiError('INVALID', problem);
 
+  if (input.submissionId && state.staff.some(member => member.submissionId === input.submissionId)) {
+    throw new ApiError('CONFLICT', 'This staff submission was already saved.');
+  }
+
   const id = newId('st');
   const member = {
     id,
+    submissionId: input.submissionId,
     name: input.name.trim(),
     role: input.role.trim(),
     createdAt: Date.now(),
@@ -148,9 +153,9 @@ export async function addStaff(input) {
     claimedBy: [],
     claimExpiresAt: null,
     labelCode: null,
-    wishes: input.wishes
-      .filter((w) => w.item?.trim())
-      .map((w, i) => ({ id: `${id}-w${i + 1}`, item: w.item.trim(), price: Number(w.price) })),
+    wishes: (input.wishes ?? []).map((wish, i) => ({
+      id: `${id}-w${i + 1}`, item: wish.title.trim(), price: wish.price, note: wish.note?.trim() || null,
+    })),
   };
   state.staff.push(member);
   save(state);
