@@ -1,4 +1,7 @@
 const { randomBytes } = require('node:crypto');
+const { withAuthenticatedUser } = require(process.env.LAMBDA_TASK_ROOT
+  ? '/opt/nodejs/auth'
+  : '../../shared/nodejs/auth');
 
 const eventDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -31,12 +34,7 @@ function validDate(value) {
 }
 
 function createHandler(save) {
-  return async (request) => {
-    const claims = request.requestContext?.authorizer?.jwt?.claims;
-    if (!claims?.sub || claims.token_use !== 'id') {
-      return reply(401, { error: { code: 'UNAUTHORIZED', message: 'Please sign in.' } });
-    }
-
+  return withAuthenticatedUser(async (request, claims) => {
     let input;
     try {
       const body = request.isBase64Encoded
@@ -81,7 +79,7 @@ function createHandler(save) {
       }
     }
     return reply(500, { error: { code: 'INTERNAL', message: 'Could not create the event. Please try again.' } });
-  };
+  });
 }
 
 exports.createHandler = createHandler;

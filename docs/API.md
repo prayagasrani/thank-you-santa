@@ -38,6 +38,7 @@ Every error from the app has the same shape:
 | Rule | Value |
 |---|---|
 | Budget tiers | `300`, `500`, `1000`, `1500` (`1500` means ₹1,500+ with no upper limit) |
+| Price per wish | ₹1–₹5,000 in whole rupees |
 | Wishes per staff member | 1–3 |
 | Affordable wish | Every staff member must have at least one wish costing ₹500 or less |
 | Claims | One staff member per resident, one claim per flat |
@@ -158,6 +159,8 @@ Errors: `NOT_ORGANIZER`, `CONFLICT`, `CONSENT_REQUIRED`, `TOO_MANY_WISHES`, `NEE
 ```json
 { "title": "Woollen blanket", "price": 1800, "note": "Double bed size" }
 ```
+The updated list must include at least one wish costing ₹500 or less. An existing wish can satisfy this requirement.
+
 `201` → `{ "staff": Staff }` (with the full updated wish list)
 Errors: `NOT_ORGANIZER`, `STAFF_NOT_FOUND`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `VALIDATION_ERROR`.
 

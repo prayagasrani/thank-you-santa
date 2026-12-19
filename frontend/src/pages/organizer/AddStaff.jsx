@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../api';
 import Notice from '../../components/Notice';
-import { AFFORDABLE_LIMIT, MAX_WISHES, LIMITS, formWishes, validateStaff } from '../../utils/validation';
+import { AFFORDABLE_LIMIT, MAX_WISH_PRICE, MAX_WISHES, LIMITS, formWishes, validateStaff } from '../../utils/validation';
 
 const emptyWishes = () => Array.from({ length: MAX_WISHES }, () => ({ item: '', price: '', note: '' }));
 
@@ -78,7 +78,7 @@ export default function AddStaff() {
           {wishes.map((w, i) => (
             <div key={i} className="wish-row">
               <input aria-label={`Wish ${i + 1}`} value={w.item} onChange={(e) => updateWish(i, 'item', e.target.value)} placeholder={i === 0 ? 'e.g. Warm jacket, size L' : 'Optional'} />
-              <input aria-label={`Wish ${i + 1} price in rupees`} type="number" min="1" inputMode="numeric" value={w.price} onChange={(e) => updateWish(i, 'price', e.target.value)} placeholder="₹" />
+              <input aria-label={`Wish ${i + 1} price in rupees`} type="number" min="1" max={MAX_WISH_PRICE} inputMode="numeric" value={w.price} onChange={(e) => updateWish(i, 'price', e.target.value)} placeholder="₹" />
               <input
                 style={{ gridColumn: '1 / -1' }}
                 aria-label={`Wish ${i + 1} note`}
@@ -88,7 +88,7 @@ export default function AddStaff() {
               />
             </div>
           ))}
-          <span className="hint">Titles can be up to {LIMITS.title} characters. At least one wish must cost ₹{AFFORDABLE_LIMIT} or less.</span>
+          <span className="hint">Titles can be up to {LIMITS.title} characters. Each wish can cost up to ₹{MAX_WISH_PRICE.toLocaleString('en-IN')}. At least one must cost ₹{AFFORDABLE_LIMIT} or less.</span>
         </div>
 
         <label className="checkbox">

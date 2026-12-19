@@ -20,6 +20,8 @@ for (const [description, rows, code] of [
   ['missing title', [{ item: '  ', price: '40' }], 'VALIDATION_ERROR'],
   ['missing price', [row('')], 'VALIDATION_ERROR'],
   ['fractional price', [row(20.5)], 'VALIDATION_ERROR'],
+  ['price at the maximum', [row(5000), row(500)]],
+  ['price over the maximum', [row(5001)], 'VALIDATION_ERROR'],
   ['zero price', [row(0)], 'VALIDATION_ERROR'],
 ]) {
   test('form and Lambda agree on ' + description, async () => {

@@ -92,6 +92,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: functions/create-event/
+      Layers:
+        - !Ref WishValidationLayer
       Handler: index.handler
       Runtime: nodejs22.x
       Environment:
@@ -138,6 +140,33 @@ Resources:
           Properties:
             ApiId: !Ref HttpApi
             Path: /events/{eventId}/staff
+            Method: POST
+
+  AddWishFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/add-wish/
+      Layers:
+        - !Ref WishValidationLayer
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:ConditionCheckItem
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        AddWish:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/staff/{staffId}/wishes
             Method: POST
 
 Outputs:
