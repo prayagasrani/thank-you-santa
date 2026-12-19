@@ -1,5 +1,6 @@
 {
   "name": "create-event",
+  "version": "1.0.0",
   "private": true,
   "scripts": { "test": "node --test ../../tests/create-event.test.js" },
   "devDependencies": {
