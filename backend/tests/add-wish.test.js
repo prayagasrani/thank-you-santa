@@ -109,17 +109,18 @@ for (const [field, value] of [
   });
 }
 
-test('allows a second expensive wish but requires affordability at three', async () => {
-  const expensive = request({ title: 'Coat', price: 501 });
-  const result = await setup().handler(expensive);
-  const saved = JSON.parse(result.body).staff;
-  assert.equal(saved.hasAffordableWish, false);
-  assert.equal(saved.wishes[1].note, null);
-  const { handler, writes } = setup({ member: saved });
-  check(await handler(expensive), 400, 'NEEDS_AFFORDABLE_WISH');
-  assert.equal(writes.length, 0);
-  assert.equal((await handler(request())).statusCode, 201);
-});
+for (const wishes of [[], [first], [first, second]]) {
+  test('requires an affordable wish when adding wish ' + (wishes.length + 1), async () => {
+    const { handler, writes } = setup({ member: { ...staff, wishes } });
+    check(await handler(request({ title: 'Coat', price: 501 })), 400, 'NEEDS_AFFORDABLE_WISH', 'wishes');
+    assert.equal(writes.length, 0);
+    const result = await handler(request({ title: 'Scarf', price: 500 }));
+    assert.equal(result.statusCode, 201);
+    const saved = JSON.parse(result.body).staff;
+    assert.equal(saved.hasAffordableWish, true);
+    assert.equal(saved.wishes.at(-1).note, null);
+  });
+}
 
 test('concurrent additions revalidate after a competing update and cannot add a fourth wish', async () => {
   let member = { ...staff, wishes: [first, second] };
@@ -174,16 +175,16 @@ test('Create Event → Add Staff → Add Wish preserves the original wish', asyn
     name: 'Winter', giftDeadline: '2099-12-20', handoverDate: '2099-12-24',
   });
   const { staff: member } = await run(add, {
-    displayName: 'Meena', role: 'Security', consent: true, wishes: [{ title: 'Coat', price: 800 }],
+    displayName: 'Meena', role: 'Security', consent: true, wishes: [{ title: 'Shawl', price: 450 }],
   }, { eventId: event.eventId });
-  const updated = await run(append, wish, { eventId: event.eventId, staffId: member.staffId });
+  const updated = await run(append, { ...wish, price: 800 }, { eventId: event.eventId, staffId: member.staffId });
   assert.equal(updated.staff.hasAffordableWish, true);
   assert.deepEqual(updated.staff.wishes[0], member.wishes[0]);
-  assert.deepEqual(updated.staff.wishes.map(w => w.title), ['Coat', 'Scarf']);
+  assert.deepEqual(updated.staff.wishes.map(w => w.title), ['Shawl', 'Scarf']);
 });
 
 test('allows a second wish at the ₹5,000 maximum', async () => {
-  const { handler } = setup();
+  const { handler } = setup({ member: { ...staff, wishes: [{ ...first, price: 500 }] } });
   const result = await handler(request({ ...wish, price: 5000 }));
   assert.equal(result.statusCode, 201);
   assert.equal(JSON.parse(result.body).staff.wishes[1].price, 5000);
