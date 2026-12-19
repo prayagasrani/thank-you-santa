@@ -4,6 +4,7 @@ import RequireRole from './components/RequireRole';
 import SignIn from './pages/SignIn';
 import AddStaff from './pages/organizer/AddStaff';
 import EventSettings from './pages/organizer/EventSettings';
+import CreateEvent, { liveEventEnabled } from './pages/organizer/CreateEvent';
 
 import WishList from './pages/resident/WishList';
 import MyGift from './pages/resident/MyGift';
@@ -12,10 +13,10 @@ function OrganizerHome() {
   return (
     <section className="card stack">
       <h1>Organizer setup</h1>
-      <p>Set up the demo event and record gift wishes from staff who have agreed to take part.</p>
+      <p>{liveEventEnabled ? 'Create a real event on AWS. Adding staff and wishes is still demo-only.' : 'Set up the demo event and record gift wishes from staff who have agreed to take part.'}</p>
       <div className="row">
-        <Link className="button" to="/organizer/event">Event settings</Link>
-        <Link className="button" to="/organizer/staff/new">Add staff and wishes</Link>
+        <Link className="button" to="/organizer/event">{liveEventEnabled ? 'Create event' : 'Event settings'}</Link>
+        <Link className="button" to="/organizer/staff/new">{liveEventEnabled ? 'Add staff and wishes (demo)' : 'Add staff and wishes'}</Link>
       </div>
     </section>
   );
@@ -32,7 +33,7 @@ export default function App() {
         </Route>
         <Route element={<RequireRole role="organizer" />}>
           <Route path="/organizer" element={<OrganizerHome />} />
-          <Route path="/organizer/event" element={<EventSettings />} />
+          <Route path="/organizer/event" element={liveEventEnabled ? <CreateEvent /> : <EventSettings />} />
           <Route path="/organizer/staff/new" element={<AddStaff />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
