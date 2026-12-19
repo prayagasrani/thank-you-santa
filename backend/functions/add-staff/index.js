@@ -1,4 +1,7 @@
 const { randomBytes } = require('node:crypto');
+const { withAuthenticatedUser } = require(process.env.LAMBDA_TASK_ROOT
+  ? '/opt/nodejs/auth'
+  : '../../shared/nodejs/auth');
 
 // Lambda mounts the shared layer under /opt. Local tests use the source tree.
 const validationPath = process.env.LAMBDA_TASK_ROOT
@@ -32,11 +35,7 @@ function newId() {
 }
 
 function createHandler(write, tableName) {
-  return async (request) => {
-    const claims = request.requestContext?.authorizer?.jwt?.claims;
-    if (!claims?.sub || claims.token_use !== 'id') {
-      return failure(401, 'UNAUTHORIZED', 'Please sign in.');
-    }
+  return withAuthenticatedUser(async (request, claims) => {
     const eventId = request.pathParameters?.eventId;
     if (!eventId) return invalid('eventId', 'Specify an event.');
 
@@ -110,7 +109,7 @@ function createHandler(write, tableName) {
       }
     }
     return failure(409, 'CONFLICT', 'Could not allocate a staff ID. Please try again.');
-  };
+  });
 }
 
 exports.createHandler = createHandler;

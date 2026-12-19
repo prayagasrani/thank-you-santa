@@ -1,5 +1,5 @@
 import { validateStaffDetails, validateWishes } from '../../../backend/shared/nodejs/wishValidation.mjs';
-export { AFFORDABLE_LIMIT, MAX_WISHES, LIMITS } from '../../../backend/shared/nodejs/wishValidation.mjs';
+export { AFFORDABLE_LIMIT, MAX_WISH_PRICE, MAX_WISHES, LIMITS } from '../../../backend/shared/nodejs/wishValidation.mjs';
 
 // Ignore untouched form rows, but submit incomplete rows for validation.
 export function formWishes(rows) {

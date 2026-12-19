@@ -38,6 +38,7 @@ Every error from the app has the same shape:
 | Rule | Value |
 |---|---|
 | Budget tiers | `300`, `500`, `1000`, `1500` (`1500` means ₹1,500+ with no upper limit) |
+| Price per wish | ₹1–₹5,000 in whole rupees |
 | Wishes per staff member | 1–3 |
 | Affordable wish | Once a staff member has 3 wishes, at least one must be ≤ ₹500 |
 | Claims | One staff member per resident, one claim per flat |

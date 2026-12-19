@@ -1,4 +1,5 @@
 export const LIMITS = { displayName: 80, role: 50, title: 100, note: 250 };
+export const MAX_WISH_PRICE = 5_000;
 const MAX_WISHES = 3;
 const AFFORDABLE_LIMIT = 500;
 
@@ -42,6 +43,9 @@ function validateWishes(wishes) {
     if (titleError) return titleError;
     if (!Number.isSafeInteger(wish.price) || wish.price <= 0) {
       return invalid(field + '.price', 'Enter a positive price in whole rupees.');
+    }
+    if (wish.price > MAX_WISH_PRICE) {
+      return invalid(field + '.price', `Each wish must cost ₹${MAX_WISH_PRICE.toLocaleString('en-IN')} or less.`);
     }
     if (wish.note != null) {
       if (typeof wish.note !== 'string') return invalid(field + '.note', 'Enter a note as text.');
