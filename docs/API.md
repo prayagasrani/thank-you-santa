@@ -9,7 +9,7 @@ agree on it first, then update this file in the same pull request as the code.
 |---|---|
 | Base URL | API Gateway URL, given to the frontend as `VITE_API_URL` (e.g. `https://abc123.execute-api.ap-south-1.amazonaws.com/dev`) |
 | Auth | Every request sends `Authorization: Bearer <Cognito ID token>`. Without it API Gateway returns `401 {"message":"Unauthorized"}` |
-| Format | JSON in, JSON out. Dates are `YYYY-MM-DD`; timestamps are ISO 8601 UTC |
+| Format | JSON in, JSON out. Dates are `YYYY-MM-DD` in India time (IST, `Asia/Kolkata`); timestamps are ISO 8601 UTC |
 | Money | Whole rupees as numbers (`450`, not `"₹450"`) |
 
 ### Errors
@@ -119,8 +119,12 @@ Any signed-in user can create one, and that user becomes its organizer.
 ```json
 { "name": "Sunrise Towers - Winter Thank-You", "giftDeadline": "2026-12-22", "handoverDate": "2026-12-24" }
 ```
-`201` → `{ "event": Event }`
-Errors: `VALIDATION_ERROR` (missing field, bad date, handover before deadline).
+- `name`: required, at most 80 characters after trimming spaces (emoji count as one character).
+- `giftDeadline` and `handoverDate`: real calendar dates, not before today in India time (today itself is allowed).
+- `handoverDate` must be on or after `giftDeadline` (the same day is allowed).
+
+`201` → `{ "event": Event }`. Save `event.eventId`: every other endpoint uses it, and the invite link is built from it.
+Errors: `VALIDATION_ERROR` with `details.field` set to `name`, `giftDeadline` or `handoverDate`.
 
 ### `GET /events`: my events
 `200` →
