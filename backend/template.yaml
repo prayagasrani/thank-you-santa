@@ -12,6 +12,11 @@ Parameters:
     Default: '*'
     Description: Frontend origin allowed by CORS (set to the Amplify URL once the app is hosted)
 
+Globals:
+  Function:
+    Timeout: 10
+    MemorySize: 256
+
 Resources:
   # ---------------------------------------------------------------- data
   SantaTable:
