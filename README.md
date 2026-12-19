@@ -60,7 +60,11 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Choose **I’m a resident** to enter a name, flat number, and gift budget, or choose **I’m the organizer** to edit the sample event and add staff wishes. Sign out to switch roles. The resident wish list and claiming are not part of this checkpoint yet. Sign-in and data are browser-only; no AWS setup is needed for this demo.
+Open http://localhost:5173. Without Cognito configuration, the app offers **demo sign-in**. Choose **I’m a resident** to enter a name, flat number, and gift budget, or **I’m the organizer** to edit the sample event and add staff wishes.
+
+To use real sign-in, copy `frontend/.env.example` to `frontend/.env`, set `VITE_USER_POOL_ID` and `VITE_USER_POOL_CLIENT_ID` from the AWS stack outputs, and restart Vite. The example also lists `VITE_AWS_REGION` and `VITE_API_URL` for API integration. Never put passwords in these variables. New users create an account, verify their email with a code, and then sign in.
+
+Even with Cognito enabled, selecting a role only controls the local demo. Event and gift data remain browser-only; the frontend does not call API Gateway yet.
 
 ## Working on the code
 

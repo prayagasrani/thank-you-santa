@@ -3,6 +3,7 @@ import { seedState } from '../mockData';
 import { validateStaff } from '../utils/validation';
 import { ApiError } from './errors';
 
+const CLAIM_HOURS = 48;
 const STORE_KEY = 'tys-mock-state-v1';
 const SESSION_KEY = 'tys-session'; // per tab, so each tab can be a different person
 
@@ -159,4 +160,111 @@ export async function addStaff(input) {
   state.staff.push(member);
   save(state);
   return member;
+}
+function resetClaim(s) {
+  s.status = 'open';
+  s.claimedWishId = null;
+  s.claimedBy = [];
+  s.claimExpiresAt = null;
+  s.labelCode = null;
+}
+
+function expireClaims(state) {
+  const now = Date.now();
+  let changed = false;
+  for (const s of state.staff) {
+    if (s.status === 'claimed' && s.claimExpiresAt && s.claimExpiresAt < now) {
+      resetClaim(s);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function nextLabel(state) {
+  state.labelCounter += 1;
+  return `THANKS-${String(state.labelCounter).padStart(2, '0')}`;
+}
+
+function setClaim(state, s, wishId, residentIds) {
+  s.status = 'claimed';
+  s.claimedWishId = wishId;
+  s.claimedBy = residentIds;
+  s.claimExpiresAt = Date.now() + CLAIM_HOURS * 60 * 60 * 1000;
+  s.labelCode = nextLabel(state);
+}
+
+const isTaken = (s) => s.status === 'claimed' || s.status === 'received';
+const staffClaimedBy = (state, residentId) => state.staff.find((s) => isTaken(s) && s.claimedBy.includes(residentId));
+const residentName = (state, id) => state.residents.find((r) => r.id === id)?.name ?? 'Unknown';
+
+// ---------- residents ----------
+export async function listWishes() {
+  await wait();
+  const state = load();
+  const me = requireRole(state, 'resident');
+  if (expireClaims(state)) save(state);
+
+  const open = state.staff
+    .filter((s) => s.status === 'open')
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      role: s.role,
+      wishes: s.wishes.map((w) => ({ ...w, affordable: w.price <= me.budget })),
+    }));
+
+  const visible = open.filter((s) => s.wishes.some((w) => w.affordable));
+  return { budget: me.budget, staff: visible, hiddenCount: open.length - visible.length };
+}
+
+export async function claimWish(staffId, wishId) {
+  await wait(400);
+  // Everything below runs without pausing, like a single conditional write in DynamoDB.
+  const state = load();
+  const me = requireRole(state, 'resident');
+  expireClaims(state);
+
+  if (staffClaimedBy(state, me.id)) {
+    throw new ApiError('ALREADY_HAS_GIFT', 'You already have a gift. Check My gift for the drop-off details.');
+  }
+  const flatmates = state.residents.filter((r) => r.flat === me.flat).map((r) => r.id);
+  const flatClaims = state.staff.filter((s) => isTaken(s) && s.claimedBy.some((id) => flatmates.includes(id)));
+  if (flatClaims.length >= state.event.perFlatLimit) {
+    throw new ApiError('FLAT_LIMIT', `Flat ${me.flat} has already picked ${flatClaims.length} gift(s), which is the limit.`);
+  }
+
+  const s = state.staff.find((x) => x.id === staffId);
+  if (!s) throw new ApiError('NOT_FOUND', 'That staff member no longer exists.');
+  if (s.status !== 'open') throw new ApiError('ALREADY_TAKEN', `${s.name}’s gift was just claimed by someone else.`);
+  const wish = s.wishes.find((w) => w.id === wishId);
+  if (!wish) throw new ApiError('NOT_FOUND', 'That wish no longer exists.');
+  if (wish.price > me.budget) throw new ApiError('OVER_BUDGET', 'That wish is above your budget.');
+
+  setClaim(state, s, wish.id, [me.id]);
+  save(state);
+  return { staffId: s.id, labelCode: s.labelCode, claimExpiresAt: s.claimExpiresAt };
+}
+
+
+export async function getMyGift() {
+  await wait(150);
+  const state = load();
+  const me = requireRole(state, 'resident');
+  if (expireClaims(state)) save(state);
+  const s = staffClaimedBy(state, me.id);
+  if (!s) return null;
+  const wish = s.wishes.find((w) => w.id === s.claimedWishId);
+  return {
+    staffId: s.id,
+    staffName: s.name,
+    staffRole: s.role,
+    wish,
+    labelCode: s.labelCode,
+    status: s.status,
+    claimExpiresAt: s.claimExpiresAt,
+    group: s.claimedBy.length > 1,
+    partners: s.claimedBy.filter((id) => id !== me.id).map((id) => residentName(state, id)),
+  };
 }
