@@ -103,6 +103,38 @@ Resources:
             Path: /events
             Method: POST
 
+  WishValidationLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      ContentUri: shared/
+      CompatibleRuntimes: [nodejs22.x]
+
+  AddStaffFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/add-staff/
+      Layers:
+        - !Ref WishValidationLayer
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:ConditionCheckItem
+                - dynamodb:PutItem
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        AddStaff:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/staff
+            Method: POST
+
 Outputs:
   ApiUrl:
     Description: Frontend VITE_API_URL
