@@ -31,7 +31,8 @@ export default function Layout() {
           <nav className="nav" aria-label="Main navigation">
               {session && (session.role === 'resident' ? (
                 <>
-                  <NavLink to="/resident" end>Resident home</NavLink>
+                  <NavLink to="/resident" end>Wishes</NavLink>
+                  <NavLink to="/resident/my-gift">My gift</NavLink>
                 </>
               ) : (
                 <>

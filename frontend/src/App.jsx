@@ -5,14 +5,8 @@ import SignIn from './pages/SignIn';
 import AddStaff from './pages/organizer/AddStaff';
 import EventSettings from './pages/organizer/EventSettings';
 
-function ResidentHome() {
-  return (
-    <section className="card stack">
-      <h1>Resident home</h1>
-      <p>You’re signed in for the demo. The wish list and gift claims are coming next.</p>
-    </section>
-  );
-}
+import WishList from './pages/resident/WishList';
+import MyGift from './pages/resident/MyGift';
 
 function OrganizerHome() {
   return (
@@ -33,7 +27,8 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<SignIn />} />
         <Route element={<RequireRole role="resident" />}>
-          <Route path="/resident" element={<ResidentHome />} />
+          <Route path="/resident" element={<WishList />} />
+          <Route path="/resident/my-gift" element={<MyGift />} />
         </Route>
         <Route element={<RequireRole role="organizer" />}>
           <Route path="/organizer" element={<OrganizerHome />} />
