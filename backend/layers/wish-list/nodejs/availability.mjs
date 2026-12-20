@@ -70,18 +70,20 @@ export function releaseConflict(error) {
 }
 
 // Bind both manual release and expiry to one reservation, even after a reclaim.
-export function releaseTransaction(table, PK, item, event) {
+export function releaseTransaction(table, PK, item, event, matchingRun) {
   const { staffId, claimedBy, claimedFlat, expiresAt, labelCode } = item;
   const target = SK => ({ TableName: table, Key: { PK, SK } });
   const staff = target('STAFF#' + staffId);
   return { TransactItems: [
     { ConditionCheck: {
       ...target('META'),
-      ConditionExpression: '#phase = :picking AND ' +
+      ConditionExpression: (matchingRun
+        ? '#phase = :assigned AND matchingRun = :run AND attribute_exists(matchingUntil) AND '
+        : '#phase = :picking AND ') +
         (event.giftDeadline ? 'giftDeadline = :deadline' : 'attribute_not_exists(giftDeadline)'),
       ExpressionAttributeNames: { '#phase': 'phase' },
       ExpressionAttributeValues: {
-        ':picking': 'PICKING', ...(event.giftDeadline ? { ':deadline': event.giftDeadline } : {}),
+        ...(matchingRun ? { ':assigned': 'ASSIGNED', ':run': matchingRun } : { ':picking': 'PICKING' }), ...(event.giftDeadline ? { ':deadline': event.giftDeadline } : {}),
       },
     } },
     { Update: {

@@ -45,7 +45,7 @@ test('checks ownership and saves staff with consent in one transaction', async (
   assert.deepEqual(writes, [[
     { ConditionCheck: {
       TableName: 'Santa', Key: { PK: 'EVENT#winter', SK: 'META' },
-      ConditionExpression: 'organizerId = :user',
+      ConditionExpression: 'organizerId = :user AND attribute_not_exists(matchingUntil)',
       ExpressionAttributeValues: { ':user': claims.sub },
       ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
     } },

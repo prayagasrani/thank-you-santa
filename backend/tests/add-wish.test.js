@@ -64,7 +64,7 @@ test('returns the complete public staff record and conditionally updates only wi
   assert.ok(reads.every(r => r.ConsistentRead && r.TableName === 'Santa'));
   const [{ ConditionCheck: owner }, { Update: update }] = writes[0];
   assert.deepEqual(owner.Key, reads[0].Key);
-  assert.equal(owner.ConditionExpression, 'organizerId = :user');
+  assert.equal(owner.ConditionExpression, 'organizerId = :user AND attribute_not_exists(matchingUntil)');
   assert.equal(owner.ExpressionAttributeValues[':user'], claims.sub);
   assert.deepEqual(update.Key, reads[1].Key);
   assert.equal(update.ConditionExpression, 'wishes = :previous');

@@ -98,3 +98,59 @@ claim from the same flat fails, which enforces **one claim per flat**. Contains 
 | 8 | Find a gift by label code | Query pattern 2, match `labelCode` (an event has only a handful of staff) |
 | 9 | Expired claims | On an open list refresh, atomically reopen `CLAIMED` staff with `expiresAt <= now` and clear the matching membership and flat lock. |
 | 10 | Mark received | Query staff by event with a label filter, following all pages until a match. In one transaction verify organizer and phase, then conditionally change the matching claim or assignment to `RECEIVED`, set receipt fields and remove `expiresAt`. Preserve label, contributors, membership and flat locks. Count received staff directly for progress. |
+
+### Fill the gaps
+
+The organizer can start matching in either phase. Before reading the partition,
+conditionally set phase to ASSIGNED, matchingRun to a new unique ID and
+matchingUntil to the takeover time (epoch milliseconds, 15 seconds later).
+This closes self-picking and manual releases. Staff and wish writes must check
+that matchingUntil is absent in their transaction. Future membership changes
+must use the same guard. Receipts can continue because they preserve locks.
+
+Every matching transaction checks the run ID and active marker. Retain the ID
+after completion to reject stale acquisition attempts. An EventBridge schedule
+checks for expired leases every minute. A replacement takes ownership atomically
+only if the run ID and request key still match. The same request can also retry
+after the 15-second lease expires.
+The final transaction removes matchingUntil and the temporary matchingAssigned
+and matchingGroups counts. The counts travel with each committed batch, so
+recovery includes earlier batches without double counting.
+
+After acquiring the event, release expired self-picks
+with the original label, expiry, membership and flat conditions. Read the event
+again after cleanup. Exclude locked flats and keep the highest eligible budget
+per flat. Never pool budgets within a flat.
+
+Maximize coverage with the fewest groups. Every staff member has an option at
+₹500 or below, so reserve ₹300 flats for staff with options up to ₹300 and
+pair surplus ₹300 flats only when needed. Prioritize harder minimum prices,
+then earlier registration and staff ID for shortages. Within that selection,
+maximize the total price of fully funded wishes.
+
+An assignment sets status to ASSIGNED, claimedWishId and labelCode, without
+an expiry. A single donor uses claimedBy and claimedFlat. A group stores
+contributors with whole-rupee shares proportional to budgets. Round down and
+allocate remaining rupees by largest fractional remainder, breaking ties by
+user ID. Each contributor gets their own membership pointer and flat lock.
+
+Commit the label counter, progress and complete gifts together in batches of up
+to 100 DynamoDB actions. Recheck each budget, flat, staff wish list and lock
+at commit. A retry preserves completed batches. Counts describe new assignments
+in this run, including groups in the assigned total. For uncovered staff, report
+the cheapest wish less any remaining spare budget, counting each spare rupee
+once. These estimates do not reserve partial contributions.
+
+### Matching reports and recovery
+
+The lease transaction sets matchingRequest on META and indexes a report item
+under PK `MATCH#<eventId>`, SK `KEY#<Idempotency-Key>` or `DEFAULT`. This
+separates historical reports from the event partition read by the matcher.
+Pending reports have GSI1PK `MATCHING` and GSI1SK equal to the 13-digit
+takeover timestamp in milliseconds. Recovery queries only overdue markers
+and verifies the run against META with a consistent read.
+
+The final transaction replaces the marker with the outcome, removing the
+index keys, sets META.latestReport to the report sort key, and releases the
+lease. A keyed outcome stays immutable for the life of the event. The default
+report is reusable. The dashboard reads only the latest completed result.

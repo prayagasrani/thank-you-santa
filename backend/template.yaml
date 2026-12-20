@@ -75,7 +75,7 @@ Resources:
       StageName: !Ref Stage
       CorsConfiguration:
         AllowOrigins: [!Ref AllowedOrigin]
-        AllowHeaders: [authorization, content-type]
+        AllowHeaders: [authorization, content-type, idempotency-key]
         AllowMethods: [GET, POST, DELETE, OPTIONS]
         MaxAge: 600
       Auth:
@@ -316,6 +316,87 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /events/{eventId}/received
             Method: POST
+
+  FillGapsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/fill-gaps/
+      Layers: [!Ref WishValidationLayer, !Ref WishListLayer]
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+                - dynamodb:PutItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:ConditionCheckItem
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        FillGaps:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/fill-gaps
+            Method: POST
+
+  MatchingRecoveryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/fill-gaps/
+      Layers: [!Ref WishValidationLayer, !Ref WishListLayer]
+      Handler: index.recover
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+                - dynamodb:PutItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:ConditionCheckItem
+              Resource:
+                - !GetAtt SantaTable.Arn
+                - !Sub '${SantaTable.Arn}/index/GSI1'
+      Events:
+        RecoverMatching:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+
+  DashboardFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/fill-gaps/
+      Layers: [!Ref WishValidationLayer, !Ref WishListLayer]
+      Handler: index.dashboard
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query]
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        Dashboard:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/staff
+            Method: GET
 
 Outputs:
   ApiUrl:

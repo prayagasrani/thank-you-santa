@@ -73,8 +73,9 @@ function createHandler(send, tableName) {
           await send('write', { TransactItems: [
             { ConditionCheck: {
               TableName: tableName, Key: eventKey,
-              ConditionExpression: 'organizerId = :user',
+              ConditionExpression: 'organizerId = :user AND attribute_not_exists(matchingUntil)',
               ExpressionAttributeValues: { ':user': claims.sub },
+              ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
             } },
             { Update: {
               TableName: tableName, Key: staffKey,
@@ -91,6 +92,13 @@ function createHandler(send, tableName) {
         } catch (err) {
           if (err.name !== 'TransactionCanceledException') throw err;
           const [owner, update] = err.CancellationReasons ?? [];
+          const ownerId = owner?.Item?.organizerId;
+          if (owner?.Item?.matchingUntil && (ownerId?.S ?? ownerId) === claims.sub) {
+            return failure(409, 'CONFLICT', 'Matching is in progress. Please retry this edit shortly.');
+          }
+          if (owner?.Code === 'TransactionConflict') {
+            return failure(409, 'CONFLICT', 'The event is being updated. Please retry shortly.');
+          }
           if (owner?.Code === 'ConditionalCheckFailed') return forbidden();
           if (update?.Code === 'ConditionalCheckFailed' || update?.Code === 'TransactionConflict') continue;
           throw err;

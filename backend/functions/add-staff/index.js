@@ -71,7 +71,7 @@ function createHandler(write, tableName) {
 
     const checkOwner = { ConditionCheck: {
       TableName: tableName, Key: { PK, SK: 'META' },
-      ConditionExpression: 'organizerId = :user',
+      ConditionExpression: 'organizerId = :user AND attribute_not_exists(matchingUntil)',
       ExpressionAttributeValues: { ':user': claims.sub },
       ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
     } };
@@ -94,6 +94,13 @@ function createHandler(write, tableName) {
       } catch (err) {
         if (err.name === 'TransactionCanceledException') {
           const [owner, record, marker] = err.CancellationReasons ?? [];
+          const ownerId = owner?.Item?.organizerId;
+          if (owner?.Item?.matchingUntil && (ownerId?.S ?? ownerId) === claims.sub) {
+            return failure(409, 'CONFLICT', 'Matching is in progress. Please retry this edit shortly.');
+          }
+          if (owner?.Code === 'TransactionConflict') {
+            return failure(409, 'CONFLICT', 'The event is being updated. Please retry shortly.');
+          }
           if (owner?.Code === 'ConditionalCheckFailed') {
             return owner.Item?.PK
               ? failure(403, 'NOT_ORGANIZER', 'Only the event organizer can add staff.')
