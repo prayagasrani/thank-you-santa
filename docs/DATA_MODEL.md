@@ -48,6 +48,7 @@ When supplied, the submission ID reserves one registration per event. Write the 
 | status | `OPEN` | `OPEN`, `CLAIMED`, `ASSIGNED`, `RECEIVED` |
 | consentAt | ISO timestamp | When the organizer confirmed consent |
 | claim fields | `claimedBy`, `claimedFlat`, `claimedWishId`, `claimedAt`, `expiresAt`, `labelCode` | **Never returned to residents or shown on the dashboard** |
+| receipt fields | `receivedAt`, `receivedBy` | UTC timestamp and organizer Cognito ID, stored internally on first receipt. |
 | group gift | `contributors: [{userId, share}]` | For expensive wishes |
 
 Wishes live **inside** the staff item rather than as separate items. That way, claiming a
@@ -83,3 +84,4 @@ claim from the same flat fails, which enforces **one claim per flat**. Contains 
 | 7 | Claim a staff member safely | TransactWrite: update OPEN staff with the selected wish, reserve an unclaimed membership and flat, and advance the label counter together |
 | 8 | Find a gift by label code | Query pattern 2, match `labelCode` (an event has only a handful of staff) |
 | 9 | Expired claims | On an open list refresh, atomically reopen `CLAIMED` staff with `expiresAt <= now` and clear the matching membership and flat lock. |
+| 10 | Mark received | Query staff by event with a label filter, following all pages until a match. In one transaction verify organizer and phase, then conditionally change the matching claim or assignment to `RECEIVED`, set receipt fields and remove `expiresAt`. Preserve label, contributors, membership and flat locks. Count received staff directly for progress. |
