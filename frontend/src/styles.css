@@ -601,3 +601,52 @@ main.container.stack { max-width: 540px; padding-top: 8vh; }
   .entry .form { gap: 9px; }
   .postcard h1 { margin-block: 10px 6px; }
 }
+
+/* Compact phone layout. Keep form text at 16px to avoid zoom on focus. */
+@media (max-width: 520px) {
+  html { font-size: 87.5%; }
+  body, .landing, .dashboard, .entry .tab, .nav, .field label, .field-label { font-size: 1rem; }
+  .brand { font-size: 1.3rem; }
+  .nav { column-gap: 8px; }
+  .nav .link-button { font-size: inherit; }
+  h1, .dashboard > header h1 { font-size: 1.6rem; }
+  h2, .dashboard h2, .samples h2, .winter-banner h2, .wish-card h2 { font-size: 1.25rem; }
+  .muted, :is(.landing, .dashboard) .muted, .hint, .footer, .postcard p,
+  .winter-banner p, .dashboard .winter-banner p, .wish-price, .steps li,
+  .chip, .stat span, .staff-row .staff-label, .button-small { font-size: .93rem; }
+  .container { padding: 12px clamp(18px, 8vw, 36px) 24px; }
+  .card:not(.entry,.winter-banner), .entry { padding: 14px; }
+  .stack, .form, .dashboard-actions, .wish-grid { gap: 11px; }
+  .field { gap: 4px; }
+  .field :is(input, select), .wish-note textarea,
+  :is(.landing, .dashboard) .field :is(input, select) {
+    font-size: 16px;
+    min-height: 44px;
+    padding-block: 7px;
+  }
+  .postcard { padding-top: 32px; }
+  .ornaments { height: 29px; }
+  .postcard h1 { margin: 6px 8px; font-size: clamp(1.35rem, 5.6vw, 1.65rem); }
+  .postcard p { padding-inline: 14px; line-height: 1.4; }
+  .tree-switch, .postcard .village { margin-top: 0; }
+  .entry .tabs { margin-block: 9px; padding: 3px; }
+  .entry .button-primary { min-height: 44px; margin-top: 0; padding-block: 8px; }
+  .dashboard > header { gap: 8px; }
+  .dashboard-moon { max-width: 160px; }
+  .dashboard .winter-banner { min-height: 0; padding: 12px; }
+  .dashboard .winter-banner h2 { font-size: 1.25rem; }
+  .staff-grid .staff-row { padding: 10px 14px; }
+
+  .wish-grid { gap: 15px; }
+  .wish-card .card-head { gap: 10px; border: 0; padding-bottom: 0; margin-bottom: 10px; }
+  .wish-card .avatar { width: 32px; height: 38px; padding-top: 6px; font-size: 1rem; }
+  .wish-card .avatar::before { top: 5px; width: 4px; height: 4px; }
+  .wish-card .holly { width: 30px; }
+  .wish-card .wish-options { gap: 4px; margin-bottom: 10px; }
+  .wish-card .wish-option { padding: 6px 9px; gap: 8px; border-radius: 9px; }
+  .wish-card .wish-option:has(input:checked) { border-color: transparent; box-shadow: none; }
+  .wish-card .button {
+    align-self: flex-end; width: auto; padding: 7px 16px;
+    border-radius: 10px; box-shadow: none;
+  }
+}
