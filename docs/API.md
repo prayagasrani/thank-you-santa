@@ -299,7 +299,18 @@ Errors: `NOT_ORGANIZER`.
 ```
 Case and spaces are ignored (`" thanks-12 "` works).
 `200` → `{ "staff": Staff }`
-Errors: `NOT_ORGANIZER`, `LABEL_NOT_FOUND`, `ALREADY_RECEIVED`.
+
+Only the event organizer can record a delivery. Enter the label printed on the gift. A `CLAIMED` or `ASSIGNED` gift can be received during either `PICKING` or `ASSIGNED`, including after the deadline or 48-hour expiry if the original label is still attached. Once release or expiry cleanup removes the label, it can no longer be used.
+
+A group uses one label for the complete gift. One receipt counts once toward dashboard progress. Receipt is final, keeps resident and flat locks in place, and prevents release and expiry. Refresh the dashboard after success. The organizer response omits resident identities and contributor details.
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_JSON` / `VALIDATION_ERROR` | Send a JSON body with a valid `labelCode`. |
+| 403 | `NOT_ORGANIZER` | Only the organizer can record delivery. |
+| 404 | `EVENT_NOT_FOUND` / `LABEL_NOT_FOUND` | The event or current label was not found. Check the event and label. |
+| 409 | `ALREADY_RECEIVED` | Delivery was already recorded. The original receipt timestamp is unchanged. |
+| 409 | `CONFLICT` | Refresh the dashboard and verify the gift before trying again. |
 
 ---
 
