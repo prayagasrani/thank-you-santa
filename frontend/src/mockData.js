@@ -25,7 +25,7 @@ export const seedState = {
   },
   labelCounter: 0,
   residents: [
-    { id: 'r-priya', name: 'Priya', flat: 'B-304', budget: 500 },
+    { id: 'r-maya', name: 'Maya', flat: 'B-304', budget: 500 },
     { id: 'r-arjun', name: 'Arjun', flat: 'A-101', budget: 300 },
     { id: 'r-kavya', name: 'Kavya', flat: 'C-202', budget: 1000 },
     { id: 'r-rohan', name: 'Rohan', flat: 'A-204', budget: 300 },

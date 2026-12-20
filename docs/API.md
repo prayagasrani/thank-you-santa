@@ -163,10 +163,10 @@ Errors: `NOT_ORGANIZER`, `CONFLICT`, `CONSENT_REQUIRED`, `TOO_MANY_WISHES`, `NEE
 ```json
 { "title": "Woollen blanket", "price": 1800, "note": "Double bed size" }
 ```
-The updated list must include at least one wish costing ₹500 or less. An existing wish can satisfy this requirement.
+Only staff with status `OPEN` can receive a new wish. If someone claims the gift during submission, the write fails with `409 CONFLICT`. Refresh the staff record before retrying. The updated list must include at least one wish costing ₹500 or less. An existing wish can satisfy this requirement.
 
 `201` → `{ "staff": Staff }` (with the full updated wish list)
-Errors: `NOT_ORGANIZER`, `STAFF_NOT_FOUND`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `VALIDATION_ERROR`.
+Errors: `NOT_ORGANIZER`, `STAFF_NOT_FOUND`, `CONFLICT`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `VALIDATION_ERROR`.
 
 ### `GET /events/{eventId}/staff`: dashboard
 `200` →
@@ -178,7 +178,7 @@ Errors: `NOT_ORGANIZER`, `STAFF_NOT_FOUND`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE
 }
 ```
 - Progress bar: `received` of `total` ("1 of 5 gifts ready").
-- `shortfalls` is empty until Fill the gaps finds a wish that the available budgets can't cover. Show it as *"Meena needs ₹300 more"*.
+- `shortfalls` comes from the latest completed matching run and is empty before the first run. Show it as *"Meena needs ₹300 more"*.
 
 Errors: `NOT_ORGANIZER`.
 
@@ -210,6 +210,14 @@ Errors: `EVENT_NOT_FOUND`, `VALIDATION_ERROR` (flat, budget or displayName), `FL
 ### `GET /events/{eventId}/me`: my status and my gift
 `200` → `{ "event": Event, "membership": Membership | null, "gift": Gift | null }`
 `membership: null` means "not joined yet": send the user to the join screen.
+
+Use the signed-in resident’s ID token. No user ID or request body is needed. Load this endpoint when reopening the event and after a claim, release conflict or receipt. Responses are private and must not be cached.
+
+- With no reservation or assignment, `gift` is null. Reading this endpoint never assigns a gift.
+- A self-pick has `source: SELF_PICK`. A matching assignment has `source: FILL_GAPS`. Both keep the original label after receipt. Only a current self-pick during picking can have `canRelease: true`.
+- For a group assignment, `group` contains `myShare`, the total wish price in `total`, and partner display names in `partners`. Each contributor gets the same label. Individual gifts have `group: null`.
+- Assigned and received gifts have `expiresAt: null`. An expired self-pick returns `gift: null`. While picking is open, this read also clears its matching claim and locks atomically.
+- A missing event returns `404 EVENT_NOT_FOUND`. If the assignment changes repeatedly or linked records disagree, `409 CONFLICT` means refresh before taking action.
 
 ### `GET /events/{eventId}/wishes`: the pick list
 Show every open wish with a price at or below the resident’s registered maximum. Other residents’ budgets never hide a wish. Sort each staff member’s wishes from highest to lowest price. Omit staff without an affordable option. Picking closes at midnight after the gift deadline in India or when the event leaves PICKING. Return `closed: true` and an empty list after closing.
@@ -293,6 +301,15 @@ No body. Matches the remaining open staff with residents who haven't picked yet,
 staff first, best budget fit. Expensive wishes become group gifts. Sets the event `phase` to `ASSIGNED`.
 Safe to run again, for example after more claims expire.
 
+Send an optional `Idempotency-Key` header (1–128 ASCII letters, digits, dots,
+underscores or hyphens). Generate a new key for each intentional run. Reuse it
+after a timeout or lost response to retrieve that event's original result,
+even after later runs. A request without a key can run matching again. If it
+finds no new assignments and identical shortfalls after an unkeyed run, it
+returns the prior counts. Interrupted runs resume automatically after the
+15-second lease expires and the scheduled worker next checks (once a minute).
+Concurrent runs can return 409 `CONFLICT`. Retry with the same key.
+
 `200` →
 ```json
 {
@@ -301,7 +318,7 @@ Safe to run again, for example after more claims expire.
   "shortfalls": [ { "staffId": "a3f9kq", "displayName": "Meena", "wishTitle": "Woollen blanket", "needed": 300 } ]
 }
 ```
-Errors: `NOT_ORGANIZER`.
+Errors: `NOT_ORGANIZER`, `EVENT_NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT`.
 
 ### `POST /events/{eventId}/received`: mark a gift received at reception
 ```json

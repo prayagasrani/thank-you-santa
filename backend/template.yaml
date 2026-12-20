@@ -7,10 +7,10 @@ Parameters:
     Type: String
     Default: dev
     Description: Stage name, used in resource names and the API URL
-  AllowedOrigin:
-    Type: String
-    Default: '*'
-    Description: Frontend origin allowed by CORS (set to the Amplify URL once the app is hosted)
+  AllowedOrigins:
+    Type: CommaDelimitedList
+    Default: https://thank-you-santa.amplify.app,https://preview-pppc--thank-you-santa.amplify.app,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173
+    Description: Browser origins allowed to call the API (CORS) - the hosted site, its preview, and local Vite dev and preview servers
 
 Globals:
   Function:
@@ -74,8 +74,8 @@ Resources:
     Properties:
       StageName: !Ref Stage
       CorsConfiguration:
-        AllowOrigins: [!Ref AllowedOrigin]
-        AllowHeaders: [authorization, content-type]
+        AllowOrigins: !Ref AllowedOrigins
+        AllowHeaders: [authorization, content-type, idempotency-key]
         AllowMethods: [GET, POST, DELETE, OPTIONS]
         MaxAge: 600
       Auth:
@@ -203,6 +203,33 @@ Resources:
             Path: /events/{eventId}/wishes
             Method: GET
 
+  MyGiftFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/my-gift/
+      Layers: [!Ref WishValidationLayer, !Ref WishListLayer]
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:ConditionCheckItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        MyGift:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/me
+            Method: GET
+
   JoinEventFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -316,6 +343,87 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /events/{eventId}/received
             Method: POST
+
+  FillGapsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/fill-gaps/
+      Layers: [!Ref WishValidationLayer, !Ref WishListLayer]
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+                - dynamodb:PutItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:ConditionCheckItem
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        FillGaps:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/fill-gaps
+            Method: POST
+
+  MatchingRecoveryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/fill-gaps/
+      Layers: [!Ref WishValidationLayer, !Ref WishListLayer]
+      Handler: index.recover
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+                - dynamodb:PutItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:ConditionCheckItem
+              Resource:
+                - !GetAtt SantaTable.Arn
+                - !Sub '${SantaTable.Arn}/index/GSI1'
+      Events:
+        RecoverMatching:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+
+  DashboardFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/fill-gaps/
+      Layers: [!Ref WishValidationLayer, !Ref WishListLayer]
+      Handler: index.dashboard
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query]
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        Dashboard:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/staff
+            Method: GET
 
 Outputs:
   ApiUrl:

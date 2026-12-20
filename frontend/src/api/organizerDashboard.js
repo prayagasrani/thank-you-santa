@@ -11,7 +11,9 @@ export function organizerDashboardApi(baseUrl, getIdToken, fetcher = fetch) {
     if (response.status === 401) throw new Error('Sign in again before managing this event.');
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(data?.error?.message || 'Could not complete the AWS request. Please try again.');
+      const error = new Error(data?.error?.message || 'Could not complete the AWS request. Please try again.');
+      error.status = response.status;
+      throw error;
     }
     return data;
   }

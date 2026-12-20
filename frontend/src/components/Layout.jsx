@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { api, isMock } from '../api';
 import { useAuth } from '../auth/AuthProvider';
+import WinterScene, { SnowControl } from './WinterScene';
 import Notice from './Notice';
 
 export default function Layout() {
-  useLocation(); // re-render on navigation so the header reflects the current session
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   const { account, signOut } = useAuth();
   const session = api.getSession();
   const [error, setError] = useState(null);
@@ -24,10 +26,17 @@ export default function Layout() {
   }
 
   return (
-    <div className="app">
+    <div className="app" data-role={session?.role}>
+      <WinterScene />
       <header className="topbar">
         <div className="topbar-inner">
-          <span className="brand">🎁 Thank-You Santa</span>
+          <span className="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+            <path d="M5 15h26v17H5z" fill="#bc3343"/>
+            <path d="M3 11h30v7H3z" fill="#de5054"/>
+            <path d="M18 11C-1 11 10 -6 18 11C26 -6 37 11 18 11Z" fill="none" stroke="#966220" strokeWidth="2"/>
+            <path d="M16 11h4v21h-4z" fill="#ffdb88"/>
+          </svg> Thank-You Santa</span>
+          <SnowControl />
           <nav className="nav" aria-label="Main navigation">
               {session && (session.role === 'resident' ? (
                 <>
@@ -50,7 +59,7 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className="container">
+      <main className={pathname === '/' ? 'container landing' : 'container'}>
         <Notice type="error" onClose={() => setError(null)}>{error}</Notice>
         <Outlet />
       </main>

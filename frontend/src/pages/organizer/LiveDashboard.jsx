@@ -105,7 +105,20 @@ function EventDashboard({ eventId, accountId, onRunning }) {
         throw new Error('Enable browser storage before running matching so a retry can resume the same run.');
       }
       setPendingRun(key);
-      const outcome = await api.fillGaps(eventId, key);
+      let outcome;
+      try {
+        outcome = await api.fillGaps(eventId, key);
+      } catch (error) {
+        if ([400, 403, 404].includes(error.status)) {
+          try {
+            store.complete(key);
+            setPendingRun(store.read());
+          } catch {
+            throw new Error(`${error.message} The saved retry key could not be cleared. Check browser storage before trying again.`);
+          }
+        }
+        throw error;
+      }
       setResult(outcome);
       refresh();
       try {
