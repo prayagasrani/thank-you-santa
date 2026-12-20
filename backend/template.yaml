@@ -88,6 +88,32 @@ Resources:
               audience:
                 - !Ref UserPoolClient
 
+  ListEventsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/list-events/
+      Layers: [!Ref WishValidationLayer]
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource: !Sub '${SantaTable.Arn}/index/GSI1'
+            - Effect: Allow
+              Action: dynamodb:BatchGetItem
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        ListEvents:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events
+            Method: GET
+
   CreateEventFunction:
     Type: AWS::Serverless::Function
     Properties:

@@ -1,7 +1,7 @@
 # DynamoDB table design
 
-One table, `thank-you-santa-<stage>`, using a single-table design: everything that
-belongs to one event shares a partition key, so one Query loads a whole event.
+The table `thank-you-santa-<stage>` groups event data under `EVENT#<eventId>`.
+Matching reports use a separate partition so event queries skip prior runs.
 
 | Setting | Value |
 |---|---|
@@ -21,6 +21,8 @@ belongs to one event shares a partition key, so one Query loads a whole event.
 | Flat invite | `EVENT#<eventId>` | `FLAT_INVITE#<normalizedFlat>` | – | – |
 | Flat membership | `EVENT#<eventId>` | `FLAT_MEMBER#<normalizedFlat>` | – | – |
 | Flat lock | `EVENT#<eventId>` | `FLAT#<flatNumber>` | – | – |
+| Pending matching run | `MATCH#<eventId>` | `KEY#<Idempotency-Key>` or `DEFAULT` | `MATCHING` | takeover time in epoch milliseconds |
+| Completed report | `MATCH#<eventId>` | same key as pending run | – | – |
 
 `userId` is the Cognito `sub` of the signed-in user.
 
@@ -36,6 +38,11 @@ belongs to one event shares a partition key, so one Query loads a whole event.
 | labelCounter | `12` | Increased atomically to make label codes `THANKS-12` |
 | createdAt | ISO timestamp | |
 
+During matching, META holds `matchingRun` (run ID), `matchingRequest` (report
+sort key), `matchingUntil` (lease deadline in epoch milliseconds), and the
+running counts `matchingAssigned` and `matchingGroups`. Completion keeps
+`matchingRun` and sets `latestReport` to the completed report sort key.
+
 ### Staff submission
 
 When supplied, the submission ID reserves one registration per event. Write the marker containing `staffId` and the new staff item in the same transaction, both with conditional inserts. The marker is outside the `STAFF#` query prefix.
@@ -47,11 +54,12 @@ When supplied, the submission ID reserves one registration per event. Write the 
 | displayName | `Meena` | First name or role only |
 | role | `Housekeeping` | Required, trimmed text |
 | wishes | `[{wishId, title, price, note}]` | 1–3 wishes, at least one ≤ ₹500 |
+| hasAffordableWish | `true` | Add Staff and Add Wish check that a wish costs ₹500 or less. Only OPEN staff can receive new wishes. |
 | status | `OPEN` | `OPEN`, `CLAIMED`, `ASSIGNED`, `RECEIVED` |
 | consentAt | ISO timestamp | When the organizer confirmed consent |
-| claim fields | `claimedBy`, `claimedFlat`, `claimedWishId`, `claimedAt`, `expiresAt`, `labelCode` | **Never returned to residents or shown on the dashboard** |
+| claim fields | `claimedBy`, `claimedFlat`, `claimedWishId`, `claimedAt`, `expiresAt`, `labelCode` | Keep claimant IDs private. My Gift returns the label and applicable expiry. The organizer dashboard includes labels. |
 | receipt fields | `receivedAt`, `receivedBy` | UTC timestamp and organizer Cognito ID, stored internally on first receipt. |
-| group gift | `contributors: [{userId, share}]` | For expensive wishes |
+| group gift | `contributors: [{userId, share}]` | Group assignments store whole-rupee shares totaling the wish price. Each participant has a flat lock and membership link. Group records omit `claimedBy` and `claimedFlat`. |
 
 Wishes live **inside** the staff item rather than as separate items. That way, claiming a
 staff member is one conditional update on one item:
@@ -70,7 +78,7 @@ DynamoDB lets exactly one write succeed.
 | joinedAt, updatedAt | ISO timestamps |
 
 ### Flat invite
-Store only the SHA-256 digest (`codeHash`) of a random 128-bit code. First join and moves delete the matching destination code in the membership transaction. Reissue overwrites the digest. Organizer correction checks event ownership, registration timestamps, flat ownership and absence of a gift before deleting the resident and reservation and issuing a replacement atomically.
+Each `FLAT_INVITE#<normalizedFlat>` item contains its keys and `codeHash`. It neither reserves the flat nor locks a gift. Store only the SHA-256 digest (`codeHash`) of a random 128-bit code. First join and moves delete the matching destination code in the membership transaction. Reissue overwrites the digest. Organizer correction checks event ownership, registration timestamps, flat ownership and absence of a gift before deleting the resident and reservation and issuing a replacement atomically.
 
 ### Flat membership
 Normalize the flat to uppercase and remove whitespace, hyphens and slashes for this key.
@@ -92,8 +100,8 @@ claim from the same flat fails, which enforces **one claim per flat**. Contains 
 | 2 | All staff of an event (wish list, dashboard) | Query `PK = EVENT#id`, `SK begins_with STAFF#` |
 | 3 | All residents of an event (Fill the gaps) | Query `PK = EVENT#id`, `SK begins_with MEMBER#` |
 | 4 | My membership and gift | Read event and authenticated membership transactionally. Follow `claimedStaffId` and verify the linked staff and any contributor memberships in one snapshot. Return only partner display names. |
-| 5 | Events I organize | Query GSI1 `GSI1PK = ORG#userId` |
-| 6 | Events I joined | Query GSI1 `GSI1PK = USER#userId` |
+| 5 | Events I organize | Query GSI1 `GSI1PK = ORG#userId`, then verify ownership on META |
+| 6 | Events I joined | Query GSI1 `GSI1PK = USER#userId`, then batch-read META and the caller’s MEMBER row consistently. Skip deleted records. |
 | 7 | Claim a staff member safely | TransactWrite: update OPEN staff with the selected wish, reserve an unclaimed membership and flat, and advance the label counter together |
 | 8 | Find a gift by label code | Query pattern 2, match `labelCode` (an event has only a handful of staff) |
 | 9 | Expired claims | On an open list or My Gift refresh, atomically reopen `CLAIMED` staff with `expiresAt <= now` and clear the matching membership and flat lock. |
@@ -149,6 +157,11 @@ separates historical reports from the event partition read by the matcher.
 Pending reports have GSI1PK `MATCHING` and GSI1SK equal to the 13-digit
 takeover timestamp in milliseconds. Recovery queries only overdue markers
 and verifies the run against META with a consistent read.
+
+A pending marker carries the same `matchingRun` as META. A reusable default
+marker can retain its last outcome during a new run. A completed item stores
+its keys and `outcome` with `assigned`, `groupGifts` and `shortfalls`. Each
+shortfall records `staffId`, `displayName`, `wishTitle` and `needed` in rupees.
 
 The final transaction replaces the marker with the outcome, removing the
 index keys, sets META.latestReport to the report sort key, and releases the

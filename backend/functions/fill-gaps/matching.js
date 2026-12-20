@@ -59,6 +59,14 @@ function plan(items, budgets) {
     }).sort((a,b) => b.cheapest.price - a.cheapest.price ||
       (a.person.createdAt ?? '').localeCompare(b.person.createdAt ?? '') || a.person.SK.localeCompare(b.person.SK));
 
+  // Without eligible residents every open staff member needs the full
+  // cheapest price. Skip constructing an all-empty assignment matrix.
+  if (!available.length) {
+    return { assignments: [], shortfalls: staff.map(({ person, cheapest }) => ({
+      staffId: person.staffId, displayName: person.displayName, wishTitle: cheapest.title, needed: cheapest.price,
+    })) };
+  }
+
   // Every minimum is <= 500. Only 300-budget flats can need a partner.
   const small = available.filter(m => m.budget === 300);
   const slots = available.filter(m => m.budget >= 500).map(m => [m]);

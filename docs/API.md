@@ -123,7 +123,7 @@ Any signed-in user can create one, and that user becomes its organizer.
 - `giftDeadline` and `handoverDate`: real calendar dates, not before today in India time (today itself is allowed).
 - `handoverDate` must be on or after `giftDeadline` (the same day is allowed).
 
-`201` → `{ "event": Event }`. Save `event.eventId`: every other endpoint uses it, and the invite link is built from it.
+`201` → `{ "event": Event }`. Save `event.eventId`: event-specific routes use it, and the invite link is built from it.
 Errors: `VALIDATION_ERROR` with `details.field` set to `name`, `giftDeadline` or `handoverDate`.
 
 ### `GET /events`: my events
@@ -132,10 +132,14 @@ Errors: `VALIDATION_ERROR` with `details.field` set to `name`, `giftDeadline` or
 { "organizing": [ Event ], "joined": [ { "event": Event, "membership": Membership } ] }
 ```
 
-### `GET /events/{eventId}`: one event
-For the join screen, which opens from the invite link. Any signed-in user can call it.
-`200` → `{ "event": Event, "membership": Membership | null }`
-Errors: `EVENT_NOT_FOUND`.
+No parameters. The signed-in user's organized events appear newest first by
+`createdAt`, and memberships newest first by `joinedAt`. Ties use ascending
+`eventId`. An organizer who also joined appears in both lists. Empty lists
+return as `[]`. A new event or registration may take a moment to appear
+while the index updates. Only the caller's membership details are included.
+
+For a known event ID, use `GET /events/{eventId}/me` to load the event,
+membership and current gift together.
 
 ---
 
@@ -347,7 +351,6 @@ A group uses one label for the complete gift. One receipt counts once toward das
 |---|---|---|
 | POST | `/events` | anyone signed in |
 | GET | `/events` | anyone signed in |
-| GET | `/events/{eventId}` | anyone signed in |
 | POST | `/events/{eventId}/staff` | organizer |
 | POST | `/events/{eventId}/staff/{staffId}/wishes` | organizer |
 | GET | `/events/{eventId}/staff` | organizer |
