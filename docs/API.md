@@ -17,7 +17,7 @@ agree on it first, then update this file in the same pull request as the code.
 Every error from the app has the same shape:
 
 ```json
-{ "error": { "code": "VALIDATION_ERROR", "message": "Budget must be one of 300, 500, 1000, 1500.", "details": { "field": "budget" } } }
+{ "error": { "code": "VALIDATION_ERROR", "message": "Choose ₹300 or a multiple of ₹500 from ₹500 to ₹5,000.", "details": { "field": "budget" } } }
 ```
 
 - `message` is written for people and can be shown in the UI as-is.
@@ -37,7 +37,7 @@ Every error from the app has the same shape:
 
 | Rule | Value |
 |---|---|
-| Budget tiers | `300`, `500`, `1000`, `1500` (`1500` means ₹1,500+ with no upper limit) |
+| Budget choices | ₹300 and every ₹500 from ₹500 through ₹5,000, stored as a fixed maximum |
 | Price per wish | ₹1–₹5,000 in whole rupees |
 | Wishes per staff member | 1–3 |
 | Affordable wish | Every staff member must have at least one wish costing ₹500 or less |
@@ -192,7 +192,7 @@ Errors: `NOT_ORGANIZER`.
 ```
 - `displayName` is optional; the default is the name from sign-in.
 - `flat` is stored upper-case without spaces (`" a-101 "` → `"A-101"`).
-- Call it again to change budget or flat. The flat can't change while holding a gift.
+- The first join fixes the budget for this event. Repeat joins must preserve it. The flat can't change while holding a gift.
 
 `200` → `{ "event": Event, "membership": Membership }`
 Errors: `EVENT_NOT_FOUND`, `VALIDATION_ERROR` (`details.field` is `flat` or `budget`).
@@ -202,14 +202,20 @@ Errors: `EVENT_NOT_FOUND`, `VALIDATION_ERROR` (`details.field` is `flat` or `bud
 `membership: null` means "not joined yet": send the user to the join screen.
 
 ### `GET /events/{eventId}/wishes`: the pick list
-Contains only staff nobody is buying for yet, and only wishes within my budget. Staff with
-no wish in my budget are left out. The hardest-to-cover staff come first.
+Show every open wish with a price at or below the resident’s registered maximum. Other residents’ budgets never hide a wish. Sort each staff member’s wishes from highest to lowest price. Omit staff without an affordable option. Picking closes at midnight after the gift deadline in India or when the event leaves PICKING. Return `closed: true` and an empty list after closing.
+
+During picking, list refreshes release expired 48-hour claims with up to four concurrent transactions per request. Each transaction frees the staff member, resident and flat together. If time runs short, remaining claims stay hidden until a later refresh confirms release. Received gifts stay closed. A final consistent event read checks the phase and deadline again before returning the list.
+
+Display the available staff count using `staff.length`. Each person counts once regardless of how many wishes qualify.
+
+Staff with the fewest matching flats come first. A higher minimum price can only reduce or preserve the number of matching flats and wins ties, so sorting by minimum price descending gives the same order without reading all memberships and flat locks. Break remaining ties by earliest registration and staff ID.
 
 `200` →
 ```json
 {
   "phase": "PICKING",
   "budget": 500,
+  "closed": false,
   "staff": [
     { "staffId": "a3f9kq", "displayName": "Meena", "role": "Housekeeping",
       "wishes": [ { "wishId": "w8kq2a", "title": "Warm shawl", "price": 450, "note": null } ] }

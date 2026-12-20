@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { api, isMock } from '../api';
 import Notice from '../components/Notice';
-import { rupees } from '../utils/format';
+import { BUDGETS, rupees } from '../utils/format';
 import { useAuth } from '../auth/AuthProvider';
-
-const BUDGETS = [300, 500, 1000, 1500];
 
 export default function SignIn() {
   const navigate = useNavigate();
@@ -78,11 +76,11 @@ export default function SignIn() {
               <select id="budget" value={form.budget} onChange={update('budget')}>
                 {BUDGETS.map((b) => (
                   <option key={b} value={b}>
-                    Up to {rupees(b)}{b === 1500 ? '+' : ''}
+                    Up to {rupees(b)}
                   </option>
                 ))}
               </select>
-              <span className="hint">You’ll only see wishes within this budget.</span>
+              <span className="hint">Your maximum is fixed when you join. Signing in again keeps your original budget.</span>
             </div>
             <button className="button button-primary button-block" disabled={busy}>
               {busy ? 'Signing in…' : 'Continue'}
@@ -105,7 +103,7 @@ export default function SignIn() {
           <div className="chips" style={{ marginTop: 10 }}>
             {demoResidents.map((r) => (
               <button key={r.id} className="chip" disabled={busy} onClick={() => submit({ role: 'resident', name: r.name, flat: r.flat })}>
-                {r.name} · {r.flat} · {rupees(r.budget)}
+                {r.name} · {r.flat} · Up to {rupees(r.budget)}
               </button>
             ))}
           </div>
