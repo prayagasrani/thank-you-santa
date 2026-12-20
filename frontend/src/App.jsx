@@ -12,6 +12,7 @@ import CreateEvent, { liveEventEnabled } from './pages/organizer/CreateEvent';
 import ChristmasVillage from './components/ChristmasVillage';
 import WishList from './pages/resident/WishList';
 import MyGift from './pages/resident/MyGift';
+import MyEvents from './pages/MyEvents';
 import JoinEvent from './pages/resident/JoinEvent';
 import FlatInvites from './pages/organizer/FlatInvites';
 import MarkReceived from './pages/organizer/MarkReceived';
@@ -59,10 +60,11 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<SignIn />} />
+        <Route path="/events" element={<MyEvents />} />
         <Route path="/join/:eventId" element={<JoinEvent />} />
+        <Route path="/resident/my-gift" element={<MyGift />} />
         <Route element={<RequireRole role="resident" />}>
           <Route path="/resident" element={<ResidentHome />} />
-          <Route path="/resident/my-gift" element={<MyGift />} />
         </Route>
         <Route element={<RequireRole role="organizer" />}>
           <Route path="/organizer" element={liveEventEnabled ? <OrganizerHome /> : <Dashboard />} />

@@ -7,11 +7,14 @@ import { captureWishScroll, claimBlockMessage, selectionChange } from '../../uti
 
 const REFRESH_MS = 30_000;
 
-export default function LiveWishes({ apiUrl, eventId }) {
+export default function LiveWishes({ apiUrl, eventId, initialGift = null }) {
+  const wishesEnabled = import.meta.env.VITE_ENABLE_LIVE_WISHES === 'true';
   const api = useMemo(() => residentApi(apiUrl, getIdToken, eventId), [apiUrl, eventId]);
   const claimsEnabled = import.meta.env.VITE_ENABLE_LIVE_CLAIMS === 'true';
   const [list, setList] = useState(null);
-  const [gift, setGift] = useState(null);
+  const [gift, setGift] = useState(initialGift);
+  const [statusError, setStatusError] = useState('');
+  const [statusReady, setStatusReady] = useState(false);
   const [choice, setChoice] = useState(null);
   const [message, setMessage] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -37,6 +40,23 @@ export default function LiveWishes({ apiUrl, eventId }) {
       const request = new AbortController();
       pending = request;
       try {
+        let current;
+        try {
+          current = await api.me(request.signal);
+        } catch (error) {
+          if (!request.signal.aborted && !claiming.current) setStatusError(error.message);
+          return;
+        }
+        if (request.signal.aborted || claiming.current) return;
+        setStatusError('');
+        setStatusReady(true);
+        setGift(current.gift);
+        if (current.gift || !current.membership || !wishesEnabled) {
+          setChoice(null);
+          setList(null);
+          setListError(current.membership ? '' : 'Join this event before browsing wishes.');
+          return;
+        }
         const data = await api.list(request.signal);
         if (request.signal.aborted || claiming.current) return;
         restoreScroll.current = captureWishScroll(cards.current);
@@ -68,7 +88,7 @@ export default function LiveWishes({ apiUrl, eventId }) {
       window.clearInterval(timer);
       pending?.abort();
     };
-  }, [api, refresh, busy]);
+  }, [api, refresh, busy, wishesEnabled]);
 
   const invalidChoice = list ? selectionChange(choice, list) : null;
   useEffect(() => {
@@ -84,7 +104,7 @@ export default function LiveWishes({ apiUrl, eventId }) {
   }
 
   async function confirm() {
-    if (!claimsEnabled || !choice || !list || invalidChoice || blocked || listError || claiming.current || list.closed) return;
+    if (!claimsEnabled || !choice || !list || invalidChoice || blocked || listError || statusError || claiming.current || list.closed) return;
     claiming.current = true;
     setBusy(true);
     setMessage('');
@@ -109,7 +129,7 @@ export default function LiveWishes({ apiUrl, eventId }) {
   }
 
   async function release() {
-    if (claiming.current || !gift?.canRelease || !window.confirm(`Release gift ${gift.labelCode}? Another resident can then claim it.`)) return;
+    if (claiming.current || statusError || !statusReady || !gift?.canRelease || !window.confirm(`Release gift ${gift.labelCode}? Another resident can then claim it.`)) return;
     claiming.current = true;
     setBusy(true);
     setMessage('');
@@ -124,9 +144,10 @@ export default function LiveWishes({ apiUrl, eventId }) {
       } else {
         if (['CONFLICT', 'CANNOT_RELEASE'].includes(error.code)) {
           setGift(previous => ({ ...previous, canRelease: false }));
+          reload();
         }
         setMessage(error.code === 'CONFLICT'
-          ? 'This reservation changed. Check the current gift with your organizer before trying again.'
+          ? 'Your reservation changed. Review the updated gift before confirming a release again.'
           : error.message);
       }
     } finally {
@@ -138,13 +159,18 @@ export default function LiveWishes({ apiUrl, eventId }) {
   if (gift) return (
     <section className="card stack" aria-labelledby="live-gift-heading">
       <h2 id="live-gift-heading">My gift</h2>
-      <Notice type="success">Gift claimed for {gift.displayName}.</Notice>
+      <Notice type="success">{gift.status === 'RECEIVED' ? 'Received at reception' : gift.source === 'FILL_GAPS' ? 'Gift assigned' : 'Gift claimed'} for {gift.displayName}.</Notice>
       <p>{gift.wish.title} · {rupees(gift.wish.price)}</p>
-      <p>Write this code on the gift and drop it at reception: <strong>{gift.labelCode}</strong></p>
+      {gift.group && <p>You and {gift.group.partners.join(', ')} are sharing this gift. Your share: <strong>{rupees(gift.group.myShare)}</strong> of {rupees(gift.group.total)}.</p>}
+      <p>{gift.group ? 'Shared gift label' : 'Gift label'}: <strong>{gift.labelCode}</strong></p>
+      {gift.status !== 'RECEIVED' && <p>Write the label on the package for reception.</p>}
       {gift.expiresAt && <p>Reservation expires {new Date(gift.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST.</p>}
       <Notice type="error">{message}</Notice>
-      {gift.canRelease && !list?.closed && <div><button type="button" className="button button-danger" disabled={busy} onClick={release}>{busy ? 'Releasing…' : 'Release gift'}</button></div>}
-      <p>Keep the label handy. Restoring this view after a refresh needs the My Gift API.</p>
+      {statusError && <Notice type="error">Couldn’t refresh gift status. The details above are from the last successful response. {statusError}</Notice>}
+      <div className="row">
+        <button type="button" className="button" disabled={busy} onClick={reload}>Refresh gift</button>
+        {gift.canRelease && statusReady && !statusError && <button type="button" className="button button-danger" disabled={busy} onClick={release}>{busy ? 'Releasing…' : 'Release gift'}</button>}
+      </div>
     </section>
   );
 
@@ -154,7 +180,9 @@ export default function LiveWishes({ apiUrl, eventId }) {
       <Notice type="error">{blocked || message}</Notice>
       {blocked && !list?.closed && <div><button type="button" className="button" onClick={() => { setBlocked(''); reload(); }}>Refresh and choose again</button></div>}
       {listError && <Notice type="error">{listError} <button type="button" className="link-button" disabled={busy} onClick={() => { setListError(''); reload(); }}>Retry list</button></Notice>}
-      {!list && !listError && <p role="status">Loading wishes from AWS…</p>}
+      {statusError && <Notice type="error">{statusError} <button type="button" className="link-button" onClick={reload}>Retry</button></Notice>}
+      {!list && !listError && !statusError && (!statusReady || wishesEnabled) && <p role="status">Loading event data from AWS…</p>}
+      {statusReady && !wishesEnabled && !listError && <p>No current gift. Live wishes are not enabled.</p>}
       {list && <>
         <p>{list.closed ? 'Gift selection has closed.' : `${list.staff.length} available · Budget up to ${rupees(list.budget)}`}</p>
         {!list.closed && !list.staff.length && <p>No open wishes fit your budget right now.</p>}

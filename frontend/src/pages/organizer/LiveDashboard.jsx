@@ -59,6 +59,7 @@ function EventDashboard({ eventId, accountId, onRunning }) {
   const [busy, setBusy] = useState(false);
   const [matchingError, setMatchingError] = useState('');
   const [result, setResult] = useState(null);
+  const [matchingShortfalls, setMatchingShortfalls] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [pendingRun, setPendingRun] = useState(() => {
     try {
@@ -72,7 +73,10 @@ function EventDashboard({ eventId, accountId, onRunning }) {
   useEffect(() => {
     let active = true;
     api.load(eventId).then(value => {
-      if (active) setData(value);
+      if (active) {
+        setData(value);
+        setMatchingShortfalls(null);
+      }
     }).catch(error => {
       if (active) setReadError(error.message);
     }).finally(() => {
@@ -120,6 +124,7 @@ function EventDashboard({ eventId, accountId, onRunning }) {
         throw error;
       }
       setResult(outcome);
+      setMatchingShortfalls(outcome.shortfalls);
       refresh();
       try {
         store.complete(key);
@@ -136,7 +141,8 @@ function EventDashboard({ eventId, accountId, onRunning }) {
     }
   }
 
-  const shortfalls = data?.shortfalls ?? [];
+  // A matching result is newer than the last dashboard read until a refresh succeeds.
+  const shortfalls = matchingShortfalls ?? data?.shortfalls ?? [];
 
   return (
     <div className="stack">
@@ -150,6 +156,9 @@ function EventDashboard({ eventId, accountId, onRunning }) {
         <section className="card stack" aria-label="Matching status">
           {matchingError && <Notice type="error">{matchingError}</Notice>}
           {result && <Notice type="success">Assigned {result.assigned} gift(s), including {result.groupGifts} group gift(s).</Notice>}
+          {shortfalls.length > 0 && <ul>{shortfalls.map(row => (
+            <li key={row.staffId}>{row.displayName} needs {rupees(row.needed)} more for {row.wishTitle}.</li>
+          ))}</ul>}
           {pendingRun && <div><button type="button" className="button button-primary" disabled={busy || loading} onClick={() => match(pendingRun)}>
             {busy ? 'Matching…' : 'Retry same run'}
           </button></div>}

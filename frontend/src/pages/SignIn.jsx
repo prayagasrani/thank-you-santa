@@ -6,6 +6,7 @@ import Notice from '../components/Notice';
 import { rupees } from '../utils/format';
 import { useAuth } from '../auth/AuthProvider';
 import { JOIN_BUDGETS } from '../api/joinEvent';
+import { myEventsEnabled } from '../api/myEvents';
 
 export default function SignIn() {
   const navigate = useNavigate();
@@ -31,6 +32,7 @@ export default function SignIn() {
   }, [account]);
 
   const session = api.getSession();
+  if (account && myEventsEnabled && state?.returnRole !== 'organizer') return <Navigate to="/events" replace />;
   if (session) return <Navigate to={destination(session.role)} replace />;
 
   async function submit(details) {

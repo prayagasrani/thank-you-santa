@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { createEvent, todayInIndia, validateEvent } from '../../api/createEvent';
 import { cognitoEnabled, getIdToken } from '../../auth/cognito';
 import Notice from '../../components/Notice';
+import { myEventsEnabled } from '../../api/myEvents';
 
 const apiUrl = import.meta.env.VITE_API_URL?.trim();
 export const liveEventEnabled = cognitoEnabled && Boolean(apiUrl);
@@ -46,11 +47,11 @@ export default function CreateEvent() {
       <h1>Event created</h1>
       <Notice type="success">{created.name} was saved to AWS.</Notice>
       <p>Event ID: <strong>{created.eventId}</strong></p>
-      <p>Use this ID to add staff and wishes to this event. Resident joining isn’t connected yet.</p>
+      <p>Use the actions below to set up this event.</p>
       <div className="row">
         <Link className="button button-primary" to={`/organizer/staff/new?${new URLSearchParams({ eventId: created.eventId })}`}>Add staff to this event</Link>
         <Link className="button" to={`/organizer/invites?${new URLSearchParams({ eventId: created.eventId })}`}>Issue a flat invite</Link>
-        <Link className="button" to="/organizer">Back to organizer setup</Link>
+        {myEventsEnabled ? <Link className="button" to={`/events?${new URLSearchParams({ eventId: created.eventId, view: 'organizer' })}`} state={{ createdEvent: created }}>View in My Events</Link> : <Link className="button" to="/organizer">Back to organizer setup</Link>}
       </div>
     </section>
   );
