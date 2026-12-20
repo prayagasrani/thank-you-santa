@@ -278,7 +278,7 @@ The staff member becomes available to eligible residents again. The resident and
 | 400 | `VALIDATION_ERROR` | Supply `labelCode` in the form `THANKS-12`. |
 | 403 | `NOT_A_MEMBER` | Join this event first. |
 | 404 | `EVENT_NOT_FOUND` | The event does not exist. |
-| 409 | `GIFT_ACTIVE`, `FLAT_ALREADY_REGISTERED`, `JOIN_CLOSED`, `NO_GIFT` | There is no current gift, including after a successful release. |
+| 409 | `NO_GIFT` | There is no current gift, including after a successful release. |
 | 409 | `CANNOT_RELEASE` | Picking closed or the gift is ineligible, including received, assigned or group gifts. |
 | 409 | `CONFLICT` | Refresh and confirm the current gift before trying again. |
 
@@ -317,7 +317,7 @@ A group uses one label for the complete gift. One receipt counts once toward das
 | HTTP | Code | Meaning |
 |---|---|---|
 | 400 | `INVALID_JSON` / `VALIDATION_ERROR` | Send a JSON body with a valid `labelCode`. |
-| 403 | `INVALID_INVITE`, `NOT_ORGANIZER` | Only the organizer can record delivery. |
+| 403 | `NOT_ORGANIZER` | Only the organizer can record delivery. |
 | 404 | `EVENT_NOT_FOUND` / `LABEL_NOT_FOUND` | The event or current label was not found. Check the event and label. |
 | 409 | `ALREADY_RECEIVED` | Delivery was already recorded. The original receipt timestamp is unchanged. |
 | 409 | `CONFLICT` | Refresh the dashboard and verify the gift before trying again. |
