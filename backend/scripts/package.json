@@ -1,0 +1,15 @@
+{
+  "name": "thank-you-santa-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Developer scripts (demo seed data). Not deployed.",
+  "type": "module",
+  "scripts": {
+    "seed-demo": "node seed-demo.mjs"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-cloudformation": "3.1194.0",
+    "@aws-sdk/client-cognito-identity-provider": "3.1194.0",
+    "amazon-cognito-identity-js": "6.3.22"
+  }
+}
