@@ -1,0 +1,10 @@
+{
+  "name": "list-wishes",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "test": "node --test ../../tests/list-wishes.test.js ../../tests/matching.test.js" },
+  "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.750.0",
+    "@aws-sdk/lib-dynamodb": "^3.750.0"
+  }
+}

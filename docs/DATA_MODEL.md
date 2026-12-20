@@ -61,13 +61,14 @@ DynamoDB lets exactly one write succeed.
 | userId | Cognito sub |
 | displayName | `Arjun` |
 | flat | `A-101` (stored upper-case, no spaces) |
-| budget | `300`, `500`, `1000` or `1500` (1500 = "₹1,500+") |
+| budget | Fixed maximum chosen at join, either 300 or a multiple of 500 from 500 to 5000 |
 | eventName | copied from the event, for the "my events" list |
+| claimedStaffId | Present while this resident has a gift. Remove on release or expiry. |
 | joinedAt, updatedAt | ISO timestamps |
 
 ### Flat lock
 Written in the same transaction as the claim, with `attribute_not_exists(PK)`. A second
-claim from the same flat fails, which enforces **one claim per flat**. Deleted on release or expiry.
+claim from the same flat fails, which enforces **one claim per flat**. Contains `staffId` and `userId`. On release or expiry, delete the matching lock and remove the matching membership’s `claimedStaffId` in the same transaction that reopens the staff record.
 
 ## Access patterns
 
@@ -79,6 +80,6 @@ claim from the same flat fails, which enforces **one claim per flat**. Deleted o
 | 4 | My membership in an event | GetItem `EVENT#id` / `MEMBER#userId` |
 | 5 | Events I organize | Query GSI1 `GSI1PK = ORG#userId` |
 | 6 | Events I joined | Query GSI1 `GSI1PK = USER#userId` |
-| 7 | Claim a staff member safely | TransactWrite: update staff `IF status = OPEN` + put flat lock `IF not exists` |
+| 7 | Claim a staff member safely | TransactWrite: update OPEN staff with the selected wish, reserve an unclaimed membership and flat, and advance the label counter together |
 | 8 | Find a gift by label code | Query pattern 2, match `labelCode` (an event has only a handful of staff) |
-| 9 | Expired claims | When the list loads, any staff with `status = CLAIMED` and `expiresAt < now` goes back to `OPEN` |
+| 9 | Expired claims | On an open list refresh, atomically reopen `CLAIMED` staff with `expiresAt <= now` and clear the matching membership and flat lock. |
