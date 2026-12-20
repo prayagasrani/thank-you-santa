@@ -203,6 +203,32 @@ Resources:
             Path: /events/{eventId}/wishes
             Method: GET
 
+  ClaimWishFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/claim-wish/
+      Layers: [!Ref WishValidationLayer, !Ref WishListLayer]
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+                - dynamodb:PutItem
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        ClaimWish:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/claims
+            Method: POST
+
 Outputs:
   ApiUrl:
     Description: Frontend VITE_API_URL
