@@ -29,8 +29,8 @@ Every error from the app has the same shape:
 | 400 | `VALIDATION_ERROR`, `INVALID_JSON`, `CONSENT_REQUIRED`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `OVER_BUDGET` |
 | 401 | `UNAUTHORIZED` |
 | 403 | `NOT_ORGANIZER`, `NOT_A_MEMBER` |
-| 404 | `EVENT_NOT_FOUND`, `STAFF_NOT_FOUND`, `WISH_NOT_FOUND`, `NO_GIFT`, `LABEL_NOT_FOUND` |
-| 409 | `ALREADY_TAKEN`, `FLAT_ALREADY_CLAIMED`, `ALREADY_HAVE_GIFT`, `CANNOT_RELEASE`, `ALREADY_RECEIVED`, `CONFLICT` |
+| 404 | `EVENT_NOT_FOUND`, `STAFF_NOT_FOUND`, `WISH_NOT_FOUND`, `LABEL_NOT_FOUND` |
+| 409 | `NO_GIFT`, `ALREADY_TAKEN`, `FLAT_ALREADY_CLAIMED`, `ALREADY_HAVE_GIFT`, `CANNOT_RELEASE`, `ALREADY_RECEIVED`, `CONFLICT` |
 | 500 | `INTERNAL` |
 
 ### Rules
@@ -251,9 +251,28 @@ Retrying the same active self-pick by the same resident returns the existing gif
 | `STAFF_NOT_FOUND` / `WISH_NOT_FOUND` | 404 | Reload the list |
 
 ### `DELETE /events/{eventId}/claims/mine`: release my gift
-The staff member goes back on everyone's list. Nobody learns who released them.
+```json
+{ "labelCode": "THANKS-12" }
+```
+
+Send the exact `Gift.labelCode` shown when the resident confirmed release. Keep that label on retries. A different active label returns `409 CONFLICT` even if the resident picked the same wish again.
+
+The signed-in resident can release their own self-picked gift during `PICKING` through the end of the gift deadline in IST. This includes expired claims that have not yet been cleared.
+
+The staff member becomes available to eligible residents again. The resident and flat can claim again immediately, with no limit on releases. The previous label is retired and the claimant stays private.
 `200` → `{ "released": true }`
-Errors: `NO_GIFT`, `CANNOT_RELEASE` (already received, or part of a group gift).
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_JSON` | The request body is malformed. |
+| 400 | `VALIDATION_ERROR` | Supply `labelCode` in the form `THANKS-12`. |
+| 403 | `NOT_A_MEMBER` | Join this event first. |
+| 404 | `EVENT_NOT_FOUND` | The event does not exist. |
+| 409 | `NO_GIFT` | There is no current gift, including after a successful release. |
+| 409 | `CANNOT_RELEASE` | Picking closed or the gift is ineligible, including received, assigned or group gifts. |
+| 409 | `CONFLICT` | Refresh and confirm the current gift before trying again. |
+
+After a lost response, refresh the gift. On `NO_GIFT`, clear the old gift view. On `CONFLICT`, never substitute a new label without fresh confirmation.
 
 ---
 
