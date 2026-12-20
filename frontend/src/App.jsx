@@ -11,6 +11,8 @@ import MyGift from './pages/resident/MyGift';
 import JoinEvent from './pages/resident/JoinEvent';
 import FlatInvites from './pages/organizer/FlatInvites';
 import MarkReceived from './pages/organizer/MarkReceived';
+import AddWish from './pages/organizer/AddWish';
+import LiveDashboard, { liveDashboardEnabled } from './pages/organizer/LiveDashboard';
 
 function OrganizerHome() {
   return (
@@ -24,6 +26,8 @@ function OrganizerHome() {
           <>
             <Link className="button" to="/organizer/invites">Issue a flat invite</Link>
             <Link className="button" to="/organizer/received">Mark gift received</Link>
+            <Link className="button" to="/organizer/wishes/new">Add another wish</Link>
+            {liveDashboardEnabled && <Link className="button" to="/organizer/dashboard">Live dashboard</Link>}
           </>
         )}
       </div>
@@ -45,8 +49,10 @@ export default function App() {
           <Route path="/organizer" element={<OrganizerHome />} />
           <Route path="/organizer/event" element={liveEventEnabled ? <CreateEvent /> : <EventSettings />} />
           <Route path="/organizer/staff/new" element={<AddStaff />} />
+          <Route path="/organizer/wishes/new" element={<AddWish />} />
           <Route path="/organizer/invites" element={<FlatInvites />} />
           <Route path="/organizer/received" element={<MarkReceived />} />
+          <Route path="/organizer/dashboard" element={<LiveDashboard />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -27,14 +27,17 @@ async function post(baseUrl, getIdToken, eventId, route, body) {
     const error = new Error(data?.error?.message ?? 'Could not complete the request. Please try again.');
     error.code = data?.error?.code;
     error.field = data?.error?.details?.field;
+    error.details = data?.error?.details;
     throw error;
   }
   return { status: response.status, data };
 }
 
-export async function joinEvent(baseUrl, getIdToken, eventId, { flat, budget, inviteCode }) {
+export async function joinEvent(baseUrl, getIdToken, eventId, { flat, budget, inviteCode = '', displayName = '' }) {
   const { status, data } = await post(baseUrl, getIdToken, eventId, 'join', {
-    flat: normalizeFlat(flat), budget: Number(budget), inviteCode: inviteCode.trim(),
+    flat: normalizeFlat(flat), budget: Number(budget),
+    ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
+    ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
   });
   if (status !== 200 || data?.event?.eventId !== eventId || !data?.membership) {
     throw new Error('The server did not confirm your membership. Please try again.');
@@ -42,8 +45,10 @@ export async function joinEvent(baseUrl, getIdToken, eventId, { flat, budget, in
   return data;
 }
 
-export async function issueFlatInvite(baseUrl, getIdToken, eventId, flat) {
-  const { status, data } = await post(baseUrl, getIdToken, eventId, 'flat-invites', { flat: normalizeFlat(flat) });
+export async function issueFlatInvite(baseUrl, getIdToken, eventId, flat, replaceRegistration) {
+  const { status, data } = await post(baseUrl, getIdToken, eventId, 'flat-invites', {
+    flat: normalizeFlat(flat), ...(replaceRegistration ? { replaceRegistration } : {}),
+  });
   if (status !== 201 || typeof data?.flat !== 'string' || typeof data?.inviteCode !== 'string' || !data.inviteCode.trim()) {
     throw new Error('The server did not return an invite code. Please try again.');
   }
