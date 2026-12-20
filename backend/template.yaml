@@ -203,6 +203,33 @@ Resources:
             Path: /events/{eventId}/wishes
             Method: GET
 
+  MyGiftFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/my-gift/
+      Layers: [!Ref WishValidationLayer, !Ref WishListLayer]
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:ConditionCheckItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        MyGift:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/me
+            Method: GET
+
   JoinEventFunction:
     Type: AWS::Serverless::Function
     Properties:

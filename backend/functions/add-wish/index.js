@@ -54,6 +54,9 @@ function createHandler(send, tableName) {
       for (let attempt = 0; attempt < 3; attempt++) {
         const { Item: staff } = await read(staffKey);
         if (!staff) return failure(404, 'STAFF_NOT_FOUND', 'Staff member not found.');
+        if (staff.status !== 'OPEN') {
+          return failure(409, 'CONFLICT', 'Wishes can only be added while the staff member is open.');
+        }
         const previous = staff.wishes ?? [];
         const { error, hasAffordableWish } = validateWishes([...previous, input]);
         if (error) {
@@ -79,11 +82,11 @@ function createHandler(send, tableName) {
             { Update: {
               TableName: tableName, Key: staffKey,
               UpdateExpression: 'SET wishes = :next, hasAffordableWish = :affordable',
-              ConditionExpression: staff.wishes === undefined
-                ? 'attribute_exists(PK) AND attribute_not_exists(wishes)'
-                : 'wishes = :previous',
+              ConditionExpression: '#status = :open AND ' + (staff.wishes === undefined
+                ? 'attribute_not_exists(wishes)' : 'wishes = :previous'),
+              ExpressionAttributeNames: { '#status': 'status' },
               ExpressionAttributeValues: {
-                ':next': wishes, ':affordable': hasAffordableWish,
+                ':open': 'OPEN', ':next': wishes, ':affordable': hasAffordableWish,
                 ...(staff.wishes === undefined ? {} : { ':previous': previous }),
               },
             } },

@@ -163,10 +163,10 @@ Errors: `NOT_ORGANIZER`, `CONFLICT`, `CONSENT_REQUIRED`, `TOO_MANY_WISHES`, `NEE
 ```json
 { "title": "Woollen blanket", "price": 1800, "note": "Double bed size" }
 ```
-The updated list must include at least one wish costing ₹500 or less. An existing wish can satisfy this requirement.
+Only staff with status `OPEN` can receive a new wish. If someone claims the gift during submission, the write fails with `409 CONFLICT`. Refresh the staff record before retrying. The updated list must include at least one wish costing ₹500 or less. An existing wish can satisfy this requirement.
 
 `201` → `{ "staff": Staff }` (with the full updated wish list)
-Errors: `NOT_ORGANIZER`, `STAFF_NOT_FOUND`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `VALIDATION_ERROR`.
+Errors: `NOT_ORGANIZER`, `STAFF_NOT_FOUND`, `CONFLICT`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `VALIDATION_ERROR`.
 
 ### `GET /events/{eventId}/staff`: dashboard
 `200` →
@@ -210,6 +210,14 @@ Errors: `EVENT_NOT_FOUND`, `VALIDATION_ERROR` (flat, budget or displayName), `FL
 ### `GET /events/{eventId}/me`: my status and my gift
 `200` → `{ "event": Event, "membership": Membership | null, "gift": Gift | null }`
 `membership: null` means "not joined yet": send the user to the join screen.
+
+Use the signed-in resident’s ID token. No user ID or request body is needed. Load this endpoint when reopening the event and after a claim, release conflict or receipt. Responses are private and must not be cached.
+
+- With no reservation or assignment, `gift` is null. Reading this endpoint never assigns a gift.
+- A self-pick has `source: SELF_PICK`. A matching assignment has `source: FILL_GAPS`. Both keep the original label after receipt. Only a current self-pick during picking can have `canRelease: true`.
+- For a group assignment, `group` contains `myShare`, the total wish price in `total`, and partner display names in `partners`. Each contributor gets the same label. Individual gifts have `group: null`.
+- Assigned and received gifts have `expiresAt: null`. An expired self-pick returns `gift: null`. While picking is open, this read also clears its matching claim and locks atomically.
+- A missing event returns `404 EVENT_NOT_FOUND`. If the assignment changes repeatedly or linked records disagree, `409 CONFLICT` means refresh before taking action.
 
 ### `GET /events/{eventId}/wishes`: the pick list
 Show every open wish with a price at or below the resident’s registered maximum. Other residents’ budgets never hide a wish. Sort each staff member’s wishes from highest to lowest price. Omit staff without an affordable option. Picking closes at midnight after the gift deadline in India or when the event leaves PICKING. Return `closed: true` and an empty list after closing.
