@@ -1,4 +1,3 @@
-import { staffCards, BUDGETS, affordable, pickingClosed } from '../../../backend/layers/wish-list/nodejs/cards.mjs';
 // Mock backend: behaves like the real API but keeps data in the browser.
 import { seedState } from '../mockData';
 import { validateStaff } from '../utils/validation';
@@ -90,10 +89,10 @@ export async function signIn({ role, name, flat, budget }) {
     (r) => r.name.toLowerCase() === name.trim().toLowerCase() && r.flat === cleanFlat,
   );
   if (!me) {
-    if (!BUDGETS.includes(Number(budget))) throw new ApiError('INVALID', 'Choose a valid budget.');
     me = { id: newId('r'), name: name.trim(), flat: cleanFlat, budget: Number(budget) };
     state.residents.push(me);
-
+  } else if (budget) {
+    me.budget = Number(budget);
   }
   save(state);
   writeSession({ role: 'resident', userId: me.id });
@@ -174,7 +173,7 @@ function expireClaims(state) {
   const now = Date.now();
   let changed = false;
   for (const s of state.staff) {
-    if (s.status === 'claimed' && s.claimExpiresAt && s.claimExpiresAt <= now) {
+    if (s.status === 'claimed' && s.claimExpiresAt && s.claimExpiresAt < now) {
       resetClaim(s);
       changed = true;
     }
@@ -206,14 +205,18 @@ export async function listWishes() {
   const me = requireRole(state, 'resident');
   if (expireClaims(state)) save(state);
 
-  const open = state.staff.filter(s => s.status === 'open').map(s => ({
-    staffId: s.id, displayName: s.name, role: s.role, status: 'OPEN',
-    createdAt: new Date(s.createdAt).toISOString(),
-    wishes: s.wishes.map(w => ({ wishId: w.id, title: w.item, price: w.price, note: w.note ?? null })),
-  }));
-  const closed = pickingClosed(state.event);
-  const staff = closed ? [] : staffCards(open, me.budget);
-  return { phase: state.event.phase ?? 'PICKING', budget: me.budget, closed, staff };
+  const open = state.staff
+    .filter((s) => s.status === 'open')
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      role: s.role,
+      wishes: s.wishes.map((w) => ({ ...w, affordable: w.price <= me.budget })),
+    }));
+
+  const visible = open.filter((s) => s.wishes.some((w) => w.affordable));
+  return { budget: me.budget, staff: visible, hiddenCount: open.length - visible.length };
 }
 
 export async function claimWish(staffId, wishId) {
@@ -223,11 +226,7 @@ export async function claimWish(staffId, wishId) {
   const me = requireRole(state, 'resident');
   expireClaims(state);
 
-  const existing = staffClaimedBy(state, me.id);
-  if (existing?.status === 'claimed' && existing.id === staffId && existing.claimedWishId === wishId) {
-    return { staffId, labelCode: existing.labelCode, claimExpiresAt: existing.claimExpiresAt };
-  }
-  if (existing) {
+  if (staffClaimedBy(state, me.id)) {
     throw new ApiError('ALREADY_HAS_GIFT', 'You already have a gift. Check My gift for the drop-off details.');
   }
   const flatmates = state.residents.filter((r) => r.flat === me.flat).map((r) => r.id);
@@ -241,8 +240,8 @@ export async function claimWish(staffId, wishId) {
   if (s.status !== 'open') throw new ApiError('ALREADY_TAKEN', `${s.name}’s gift was just claimed by someone else.`);
   const wish = s.wishes.find((w) => w.id === wishId);
   if (!wish) throw new ApiError('NOT_FOUND', 'That wish no longer exists.');
-  if (!affordable(wish.price, me.budget)) throw new ApiError('OVER_BUDGET', 'This wish is above your budget.');
-  if (pickingClosed(state.event)) throw new ApiError('PICKING_CLOSED', 'Gift selection has closed.');
+  if (wish.price > me.budget) throw new ApiError('OVER_BUDGET', 'That wish is above your budget.');
+
   setClaim(state, s, wish.id, [me.id]);
   save(state);
   return { staffId: s.id, labelCode: s.labelCode, claimExpiresAt: s.claimExpiresAt };

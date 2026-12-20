@@ -75,18 +75,14 @@ a { color: var(--green); }
 }
 
 /* ---------- wish options ---------- */
-.wish-options { min-width: 0; border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.wish-options { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
 .wish-option {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center;
   padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
 }
 .wish-option:has(input:checked) { border-color: var(--green); background: var(--green-soft); }
-.wish-price { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
-.wish-item, .claim-dialog { overflow-wrap: anywhere; }
-.claim-dialog { width: min(400px, 92vw); color: var(--ink); padding: 22px; }
-.claim-dialog::backdrop { background: rgb(20 30 25 / 48%); }
-.claim-dialog h2 { margin-top: 0; }
-.claim-dialog .row { justify-content: flex-end; margin-top: 20px; }
+.wish-unaffordable { opacity: 0.5; cursor: not-allowed; }
+.wish-price { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
 
 /* ---------- buttons ---------- */
 .button {
