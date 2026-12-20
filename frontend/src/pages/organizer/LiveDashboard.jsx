@@ -31,16 +31,16 @@ export default function LiveDashboard() {
         <Link to="/organizer">Back to organizer setup</Link>
       </WinterHeader>
       {!liveDashboardEnabled && <Notice>Live dashboard and matching aren’t enabled here yet.</Notice>}
-      <form key={eventId} className="card form" onSubmit={e => {
+      <form key={eventId} className="card form event-lookup" onSubmit={e => {
         e.preventDefault();
         const id = new FormData(e.currentTarget).get('eventId').trim();
         if (id && !running) setQuery({ eventId: id });
       }}>
         <div className="field">
-          <label htmlFor="dashboard-event">AWS event ID</label>
+          <label htmlFor="dashboard-event">Event ID</label>
           <input id="dashboard-event" name="eventId" required defaultValue={eventId} disabled={running} />
         </div>
-        <div><button className="button" disabled={!liveDashboardEnabled || running}>Open dashboard</button></div>
+        <div><button className="button button-primary" disabled={!liveDashboardEnabled || running}>Open dashboard</button></div>
       </form>
       {liveDashboardEnabled && eventId && account?.id && (
         <EventDashboard key={JSON.stringify([account.id, eventId])} eventId={eventId} accountId={account.id} onRunning={setRunning} />
@@ -149,8 +149,8 @@ function EventDashboard({ eventId, accountId, onRunning }) {
 
   return (
     <div className="stack">
-      <div className="row">
-        <button type="button" className="button" disabled={loading || busy} onClick={refresh}>Refresh dashboard</button>
+      <div className="row event-tools">
+        <button type="button" className="button event-refresh" disabled={loading || busy} onClick={refresh}>Refresh dashboard</button>
         {data && <Link className="button" to={`/organizer/received?${new URLSearchParams({ eventId })}`}>Mark gift received</Link>}
       </div>
       {loading && <p role="status">Loading event progress…</p>}
@@ -169,7 +169,7 @@ function EventDashboard({ eventId, accountId, onRunning }) {
       )}
       {data && (
         <>
-          <section className="card stack" aria-label="Gift progress">
+          <section className="card stack gift-progress" aria-label="Gift progress">
             <label className="dashboard-progress-label" htmlFor="live-receipt-progress">
               <span>Gifts ready at reception</span><strong>{data.summary.received} of {data.summary.total}</strong>
             </label>
@@ -177,11 +177,11 @@ function EventDashboard({ eventId, accountId, onRunning }) {
               aria-valuetext={`${data.summary.received} of ${data.summary.total} gifts received`} />
             <dl className="dashboard-counts">
               {Object.entries(counts).map(([key, label]) => (
-                <div className="stat" key={key}><dt>{label}</dt><dd>{data.summary[key]}</dd></div>
+                <div className={`stat badge-${key}`} key={key}><dt>{label}</dt><dd>{data.summary[key]}</dd></div>
               ))}
             </dl>
           </section>
-          <section className="card stack" aria-labelledby="matching-heading">
+          <section className="card stack matching-panel" aria-labelledby="matching-heading">
             <h2 id="matching-heading">Fill the gaps</h2>
             <p>Match staff who still need gifts with residents who haven’t picked yet. Larger wishes may become group gifts.</p>
             {matchingError && <Notice type="error">{matchingError}{pendingRun ? ' Retry here to reuse the same run key.' : ''}</Notice>}
@@ -212,6 +212,7 @@ function EventDashboard({ eventId, accountId, onRunning }) {
               {data.staff.map(member => (
                 <article className="card staff-row" key={member.staffId}>
                   <div className="staff-row-head">
+                    <span className="staff-initial" aria-hidden="true">{member.displayName?.[0]}</span>
                     <div><h3>{member.displayName}</h3><p className="muted">{member.role}</p></div>
                     <span className={`badge badge-${member.status.toLowerCase()}`}>{counts[member.status.toLowerCase()] ?? member.status}</span>
                   </div>

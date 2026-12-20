@@ -4,3 +4,31 @@
 .dashboard-counts dt { font-size: .85rem; color: var(--muted); }
 .dashboard-counts dd { margin: 0; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) { .dashboard-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.live-dashboard .event-lookup { align-items: end; }
+.dashboard-progress-label { font-weight: 600; font-size: 1.08rem; }
+.dashboard-progress-label strong { color: var(--green); }
+.live-receipt-progress { appearance: none; border: 0; border-radius: 10px; overflow: hidden; background: #d9e6df; }
+.live-receipt-progress::-webkit-progress-bar { background: #d9e6df; }
+.live-receipt-progress::-webkit-progress-value { background: var(--green); border-radius: 10px; }
+.live-receipt-progress::-moz-progress-bar { background: var(--green); border-radius: 10px; }
+.live-dashboard .staff-row-head { justify-content: flex-start; gap: 12px; }
+.live-dashboard .staff-row-head .badge { margin-left: auto; }
+.staff-initial {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #dfeee4;
+  color: #16594a;
+  font: 600 1.15rem var(--display);
+}
+.live-dashboard .staff-grid .staff-row { background: #fffdf8; grid-template-columns: minmax(0, 1fr) auto; }
+@media (min-width: 600px) {
+  .live-dashboard .event-lookup { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@media (max-width: 599px) {
+  .live-dashboard .event-lookup .button { width: 100%; }
+  .live-dashboard .staff-grid .staff-row { grid-template-columns: minmax(0, 1fr); }
+}

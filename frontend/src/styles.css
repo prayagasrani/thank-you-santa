@@ -666,3 +666,91 @@ main.container.stack { max-width: 540px; padding-top: 8vh; }
   header.winter-banner h1 { padding-right: 30%; }
   header.winter-banner p { padding-right: 30%; }
 }
+
+/* My Events */
+.container:has(> .my-events) { max-width: 960px; }
+.event-tools .event-refresh { color: white; border-color: #ffffff91; background: #102a4040; }
+.event-tools .event-refresh:hover { background: #ffffff20; color: white; }
+.event-tools span { font-size: 1.25em; line-height: 1; }
+.card.event-list {
+  --accent: #176451;
+  --tint: #d5ecdf;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  background: #eef7f1;
+  border: none;
+  border-top: 6px solid var(--accent);
+}
+.card.event-list.joined { --accent: #a92340; --tint: #f9dfdb; background: #fff5e6; }
+.event-list h2, .event-choice {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent);
+}
+.event-list h2 { grid-template-columns: auto minmax(0,1fr) auto; font-size: 1.22rem; margin: 0 0 8px; }
+.event-list h2 span { border-radius: 20px; background: var(--tint); padding: 4px 10px; font: 700 .92rem/1.3 var(--body, sans-serif); }
+.event-choice {
+  grid-template-columns: minmax(0,1fr) auto;
+  padding: 13px 16px;
+  border: 1px solid var(--tint);
+  border-radius: 13px;
+  background: #ffffffde;
+  font: inherit;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .18s, border-color .18s;
+}
+.event-choice small { display: block; color: #48605a; font-weight: 400; font-size: .9rem; margin-top: 3px; }
+.event-choice:hover { border-color: var(--accent); background: white; }
+.event-choice[aria-pressed="true"] { background: #d9efe2; border-color: #176451; color: #125444; box-shadow: inset 4px 0 #176451; }
+.dashboard-actions .event-list:has(.event-empty) { grid-template-rows: auto 1fr; }
+.event-empty { align-self: center; text-align: center; padding: 12px 0; }
+.event-empty h3 { margin: 6px 0; color: var(--accent); }
+.event-empty p { margin: auto; max-width: 30ch; color: #485953; }
+@media (max-width: 520px) {
+  .event-list h2 { font-size: 1.12rem; gap: 6px; }
+  .event-list h2 svg { width: 26px; }
+  .event-choice { padding: 10px 12px; }
+}
+
+/* Shared accents for event forms and gift updates */
+.app .card.form:not(.entry), .app .selected-event, .app .gift-progress {
+  background: linear-gradient(145deg, #eff8f2, #fffdf7 75%);
+  border-top: 4px solid var(--green);
+}
+.card.form:not(.entry) .field > label, .card.form label.field { color: #184f43; }
+.card.form :is(input, select, textarea):not([type=checkbox]) { border-color: #afc7bd; }
+.card.form .wish-group { background: #fff9ef; border-color: #e6dac3; }
+.card.form .wish-group legend { color: #92364a; }
+.app .card:is(.matching-panel, [aria-labelledby="live-gift-heading"], [aria-labelledby="issued-invite-title"]) {
+  background: #fff6e8;
+  border-top: 4px solid #c98d3f;
+}
+.matching-panel h2, #live-gift-heading, #issued-invite-title { color: #913249; }
+.selected-event > h2 { color: var(--green); margin: 0; }
+.selected-event > .row { padding-top: 14px; border-top: 1px solid #cedfd5; }
+.selected-event .button:not(.button-primary,.button-danger) { background: white; border-color: #bbd6ca; }
+.selected-event .button:not(.button-primary,.button-danger):hover { background: var(--green-soft); }
+.app .wish-card { border-top: 3px solid #c98d3f; }
+.app .wish-card:has(input:checked) { border-top-color: var(--green); }
+.app .dashboard .stats { gap: 8px; }
+.app :is(.stats, .dashboard-counts) .stat {
+  box-shadow: none;
+  border: 0;
+  border-radius: 12px;
+  padding: 14px 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.app .stat.badge-open { background: var(--gold-soft); }
+.app .stat.badge-claimed { background: #e8eefb; }
+.app .stat.badge-assigned { background: #eee9ff; }
+.app .stat.badge-received { background: #d9eee1; }
+.app .stat :is(strong, span, dt, dd) { color: inherit; }
+.app .stat :is(dd, strong) { order: -1; font: 600 1.7rem/1.2 var(--display); }
+.app .stat :is(dt, span) { font-weight: 600; margin-top: 3px; }
