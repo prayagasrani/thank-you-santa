@@ -178,7 +178,7 @@ Errors: `NOT_ORGANIZER`, `STAFF_NOT_FOUND`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE
 }
 ```
 - Progress bar: `received` of `total` ("1 of 5 gifts ready").
-- `shortfalls` is empty until Fill the gaps finds a wish that the available budgets can't cover. Show it as *"Meena needs ₹300 more"*.
+- `shortfalls` comes from the latest completed matching run and is empty before the first run. Show it as *"Meena needs ₹300 more"*.
 
 Errors: `NOT_ORGANIZER`.
 
@@ -283,6 +283,15 @@ No body. Matches the remaining open staff with residents who haven't picked yet,
 staff first, best budget fit. Expensive wishes become group gifts. Sets the event `phase` to `ASSIGNED`.
 Safe to run again, for example after more claims expire.
 
+Send an optional `Idempotency-Key` header (1–128 ASCII letters, digits, dots,
+underscores or hyphens). Generate a new key for each intentional run. Reuse it
+after a timeout or lost response to retrieve that event's original result,
+even after later runs. A request without a key can run matching again. If it
+finds no new assignments and identical shortfalls after an unkeyed run, it
+returns the prior counts. Interrupted runs resume automatically after the
+15-second lease expires and the scheduled worker next checks (once a minute).
+Concurrent runs can return 409 `CONFLICT`. Retry with the same key.
+
 `200` →
 ```json
 {
@@ -291,7 +300,7 @@ Safe to run again, for example after more claims expire.
   "shortfalls": [ { "staffId": "a3f9kq", "displayName": "Meena", "wishTitle": "Woollen blanket", "needed": 300 } ]
 }
 ```
-Errors: `NOT_ORGANIZER`.
+Errors: `NOT_ORGANIZER`, `EVENT_NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT`.
 
 ### `POST /events/{eventId}/received`: mark a gift received at reception
 ```json
