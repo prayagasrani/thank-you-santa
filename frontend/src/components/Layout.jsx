@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { api, isMock } from '../api';
 import { useAuth } from '../auth/AuthProvider';
+import { myEventsEnabled } from '../api/myEvents';
 import WinterScene, { SnowControl } from './WinterScene';
 import Notice from './Notice';
 
@@ -38,7 +39,8 @@ export default function Layout() {
           </svg> Thank-You Santa</span>
           <SnowControl />
           <nav className="nav" aria-label="Main navigation">
-              {session && (session.role === 'resident' ? (
+              {account && myEventsEnabled && <NavLink to="/events">My Events</NavLink>}
+              {session && !(account && myEventsEnabled) && (session.role === 'resident' ? (
                 <>
                   <NavLink to="/resident" end>Wishes</NavLink>
                   <NavLink to="/resident/my-gift">My gift</NavLink>

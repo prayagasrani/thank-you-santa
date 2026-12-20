@@ -1,11 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
 import Notice from '../../components/Notice';
 import GiftLabel from '../../components/GiftLabel';
+import { useAuth } from '../../auth/AuthProvider';
+import { myEventsEnabled } from '../../api/myEvents';
+import LiveWishes from './LiveWishes';
 import { formatDate, rupees, timeLeft } from '../../utils/format';
 
 export default function MyGift() {
+  const { account } = useAuth();
+  const [query] = useSearchParams();
+  const apiUrl = import.meta.env.VITE_API_URL?.trim();
+  if (account && apiUrl) {
+    const eventId = query.get('eventId')?.trim();
+    if (eventId) return <LiveWishes key={eventId} apiUrl={apiUrl} eventId={eventId} />;
+    return <section className="card stack">
+      <h1>My Gift</h1>
+      {myEventsEnabled ? <Link to="/events">Select an event in My Events</Link> : <p>Open your event’s invite link to see your current AWS gift.</p>}
+    </section>;
+  }
+  return <DemoGift />;
+}
+
+function DemoGift() {
   const [gift, setGift] = useState(undefined);
   const [event, setEvent] = useState(null);
   const [confirming, setConfirming] = useState(false);

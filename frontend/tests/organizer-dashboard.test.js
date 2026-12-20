@@ -27,8 +27,16 @@ test('can retry an unconfirmed matching run with the same key and no body', asyn
     if (++attempts === 1) return Response.json({ error: { message: 'Matching is in progress.' } }, { status: 409 });
     return Response.json(outcome);
   });
-  await assert.rejects(api.fillGaps('event-1', 'run-1'), /Matching is in progress/);
+  await assert.rejects(api.fillGaps('event-1', 'run-1'), { status: 409, message: 'Matching is in progress.' });
   assert.deepEqual(await api.fillGaps('event-1', 'run-1'), outcome);
+});
+
+test('matching errors carry HTTP status for retry decisions', async () => {
+  for (const status of [400, 403, 404, 500]) {
+    const api = organizerDashboardApi(base, token, async () =>
+      Response.json({ error: { message: 'Request failed' } }, { status }));
+    await assert.rejects(api.fillGaps('event-1', 'run-1'), { status, message: 'Request failed' });
+  }
 });
 
 test('does not request dashboard data without a token', async () => {

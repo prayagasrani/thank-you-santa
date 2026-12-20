@@ -1,17 +1,27 @@
 import ChristmasVillage from '../components/ChristmasVillage';
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, isMock } from '../api';
 import Notice from '../components/Notice';
 import { rupees } from '../utils/format';
 import { useAuth } from '../auth/AuthProvider';
 import { JOIN_BUDGETS } from '../api/joinEvent';
+import { myEventsEnabled } from '../api/myEvents';
 
 export default function SignIn() {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const destination = role => {
+    if (role !== 'organizer') return '/resident';
+    if (state?.returnRole === role && state.returnPath === '/organizer/dashboard') {
+      const eventId = new URLSearchParams(state.returnSearch).get('eventId');
+      if (eventId) return { pathname: '/organizer/dashboard', search: `?${new URLSearchParams({ eventId })}` };
+    }
+    return '/organizer';
+  };
   const { account } = useAuth();
   const [lit, setLit] = useState(true);
-  const [role, setRole] = useState('resident');
+  const [role, setRole] = useState(state?.returnRole === 'organizer' ? 'organizer' : 'resident');
   const [form, setForm] = useState({ name: '', flat: '', budget: 500 });
   const [demoResidents, setDemoResidents] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -22,14 +32,15 @@ export default function SignIn() {
   }, [account]);
 
   const session = api.getSession();
-  if (session) return <Navigate to={session.role === 'organizer' ? '/organizer' : '/resident'} replace />;
+  if (account && myEventsEnabled && state?.returnRole !== 'organizer') return <Navigate to="/events" replace />;
+  if (session) return <Navigate to={destination(session.role)} replace />;
 
   async function submit(details) {
     setBusy(true);
     setError(null);
     try {
       const s = await api.signIn(details);
-      navigate(s.role === 'organizer' ? '/organizer' : '/resident');
+      navigate(destination(s.role), { replace: true });
     } catch (e) {
       setError(e.message);
       setBusy(false);

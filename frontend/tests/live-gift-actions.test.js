@@ -7,6 +7,22 @@ import { joinEvent, issueFlatInvite } from '../src/api/joinEvent.js';
 const base = 'https://example.invalid/dev';
 const token = async () => 'fixture-token';
 
+test('My Gift reads fresh private event state including group shares and empty gifts', async () => {
+  const assigned = { labelCode: 'THANKS-12', status: 'ASSIGNED', source: 'FILL_GAPS', canRelease: false,
+    expiresAt: null, group: { myShare: 250, total: 500, partners: ['Rahul'] } };
+  let gift = assigned;
+  const api = residentApi(base, token, 'event-1', async (url, options) => {
+    assert.equal(url, `${base}/events/event-1/me`);
+    assert.equal(options.method, 'GET');
+    assert.equal(options.headers.Authorization, 'Bearer fixture-token');
+    assert.equal(options.cache, 'no-store');
+    return Response.json({ event: { eventId: 'event-1' }, membership: { flat: 'A-101' }, gift });
+  });
+  assert.deepEqual((await api.me()).gift, assigned);
+  gift = null;
+  assert.equal((await api.me()).gift, null);
+});
+
 test('release sends the confirmed label in a DELETE body', async () => {
   const api = residentApi(base, token, 'event-1', async (url, options) => {
     assert.equal(url, `${base}/events/event-1/claims/mine`);

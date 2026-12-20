@@ -21,6 +21,13 @@ export function residentApi(baseUrl, getIdToken, eventId, fetcher = fetch) {
   }
 
   return {
+    async me(signal) {
+      const data = await request('me', undefined, 'GET', signal);
+      if (data?.event?.eventId !== eventId || !Object.hasOwn(data, 'membership') || !Object.hasOwn(data, 'gift')) {
+        throw new Error('AWS did not return valid event details.');
+      }
+      return data;
+    },
     async release(labelCode) {
       const data = await request('claims/mine', { labelCode }, 'DELETE');
       if (data?.released !== true) throw new Error('AWS did not confirm the release. Retry with the same label.');
