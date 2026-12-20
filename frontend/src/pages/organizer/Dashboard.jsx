@@ -92,7 +92,7 @@ export default function Dashboard() {
           </div>
           <div className="stats">
             {['OPEN', 'CLAIMED', 'ASSIGNED'].map(status => (
-              <div className="stat" key={status}>
+              <div className={`stat badge-${status.toLowerCase()}`} key={status}>
                 <strong>{summary[status.toLowerCase()]}</strong><span>{labels[status]}</span>
               </div>
             ))}
