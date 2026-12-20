@@ -298,3 +298,29 @@ test('matching serializes event writers in DynamoDB Local', {
   await createRecovery(async (op,p) => p.IndexName ? {Items:[marker]} : send(op,p),TableName)();
   assert.deepEqual(await get('META'),before);
 });
+
+test('no residents or no free flats reports the cheapest wish in full', async () => {
+  for (const pool of [[],[member('a',500),{SK:'FLAT#a'}]]) {
+    const f = fixture([staff('Meena',800,300),...pool]);
+    const result = JSON.parse((await f.run()).body);
+    assert.deepEqual(result,{assigned:0,groupGifts:0,shortfalls:[
+      {staffId:'Meena',displayName:'Meena',wishTitle:'gift',needed:300},
+    ]});
+    assert.equal(f.writes[0].length,2);
+  }
+});
+
+test('empty and fully covered events complete without creating any gifts', async () => {
+  const covered = ['ASSIGNED','RECEIVED','CLAIMED'].map(status =>
+    ({...staff(status,300),status,expiresAt:'2099-12-31T00:00:00.000Z'}));
+  for (const people of [[],covered]) {
+    const f = fixture([...people,member('free',500)]);
+    assert.deepEqual(JSON.parse((await f.run()).body),{assigned:0,groupGifts:0,shortfalls:[]});
+    assert.equal(f.writes[0].length,2);
+  }
+});
+
+test('an exact budget covers the wish and a smaller budget reports just the gap', () => {
+  assert.equal(match([staff('a',500),member('x',500)]).assignments.length,1);
+  assert.equal(match([staff('a',500),member('x',300)]).shortfalls[0].needed,200);
+});
