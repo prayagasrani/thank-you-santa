@@ -67,10 +67,11 @@ test('returns the complete public staff record and conditionally updates only wi
   assert.equal(owner.ConditionExpression, 'organizerId = :user AND attribute_not_exists(matchingUntil)');
   assert.equal(owner.ExpressionAttributeValues[':user'], claims.sub);
   assert.deepEqual(update.Key, reads[1].Key);
-  assert.equal(update.ConditionExpression, 'wishes = :previous');
+  assert.equal(update.ConditionExpression, '#status = :open AND wishes = :previous');
+  assert.equal(update.ExpressionAttributeNames['#status'], 'status');
   assert.equal(update.UpdateExpression, 'SET wishes = :next, hasAffordableWish = :affordable');
   assert.deepEqual(update.ExpressionAttributeValues, {
-    ':previous': [first], ':next': saved.wishes, ':affordable': true,
+    ':open': 'OPEN', ':previous': [first], ':next': saved.wishes, ':affordable': true,
   });
 });
 
@@ -198,4 +199,22 @@ test('all three handlers reject blank subjects and ignore caller-supplied identi
     req.requestContext.authorizer.jwt.claims = { ...claims, sub: '  ' };
     check(await handler(req), 401, 'UNAUTHORIZED');
   }
+});
+
+for (const status of ['CLAIMED', 'ASSIGNED', 'RECEIVED', undefined]) {
+  test('cannot add a wish when staff status is ' + status, async () => {
+    const { handler, writes } = setup({ member: { ...staff, status } });
+    check(await handler(request()), 409, 'CONFLICT');
+    assert.equal(writes.length, 0);
+  });
+}
+
+test('a claim between reading and appending a wish stops the retry', async () => {
+  const member = { ...staff };
+  const { handler, writes } = setup({ member, write() {
+    member.status = 'CLAIMED';
+    throw canceled('None', 'ConditionalCheckFailed');
+  } });
+  check(await handler(request()), 409, 'CONFLICT');
+  assert.equal(writes.length, 1);
 });

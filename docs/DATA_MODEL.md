@@ -91,12 +91,12 @@ claim from the same flat fails, which enforces **one claim per flat**. Contains 
 | 1 | Get one event | GetItem `EVENT#id` / `META` |
 | 2 | All staff of an event (wish list, dashboard) | Query `PK = EVENT#id`, `SK begins_with STAFF#` |
 | 3 | All residents of an event (Fill the gaps) | Query `PK = EVENT#id`, `SK begins_with MEMBER#` |
-| 4 | My membership in an event | GetItem `EVENT#id` / `MEMBER#userId` |
+| 4 | My membership and gift | Read event and authenticated membership transactionally. Follow `claimedStaffId` and verify the linked staff and any contributor memberships in one snapshot. Return only partner display names. |
 | 5 | Events I organize | Query GSI1 `GSI1PK = ORG#userId` |
 | 6 | Events I joined | Query GSI1 `GSI1PK = USER#userId` |
 | 7 | Claim a staff member safely | TransactWrite: update OPEN staff with the selected wish, reserve an unclaimed membership and flat, and advance the label counter together |
 | 8 | Find a gift by label code | Query pattern 2, match `labelCode` (an event has only a handful of staff) |
-| 9 | Expired claims | On an open list refresh, atomically reopen `CLAIMED` staff with `expiresAt <= now` and clear the matching membership and flat lock. |
+| 9 | Expired claims | On an open list or My Gift refresh, atomically reopen `CLAIMED` staff with `expiresAt <= now` and clear the matching membership and flat lock. |
 | 10 | Mark received | Query staff by event with a label filter, following all pages until a match. In one transaction verify organizer and phase, then conditionally change the matching claim or assignment to `RECEIVED`, set receipt fields and remove `expiresAt`. Preserve label, contributors, membership and flat locks. Count received staff directly for progress. |
 
 ### Fill the gaps
