@@ -17,10 +17,10 @@ export default function AddStaff() {
   const navigate = useNavigate();
   const [query] = useSearchParams();
   const [eventId, setEventId] = useState(() => query.get('eventId') ?? '');
-  const [saved, setSaved] = useState(null);
   const [form, setForm] = useState({ name: '', role: '', consent: false });
   const [wishes, setWishes] = useState(emptyWishes);
   const [error, setError] = useState(null);
+  const [saved, setSaved] = useState(null);
   const [busy, setBusy] = useState(false);
 
   function updateWish(index, key, value) {
@@ -56,11 +56,12 @@ export default function AddStaff() {
         ? await addLiveStaff(apiUrl, getIdToken, target, payload)
         : await api.addStaff(payload);
       submission.current = null;
-      if (liveEventEnabled) setSaved(staff);
+      if (liveEventEnabled) setSaved(staff.displayName + ' was saved to AWS. Staff ID: ' + staff.staffId);
+      else if (addAnother) setSaved(input.name + ' added. You can enter the next staff member.');
       if (addAnother || liveEventEnabled) {
         setForm({ name: '', role: '', consent: false });
         setWishes(emptyWishes());
-        window.scrollTo({ top: 0 });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         navigate('/organizer');
       }
@@ -77,10 +78,11 @@ export default function AddStaff() {
       <div className="page-head">
         <h1>Add a staff member</h1>
         <p>{liveEventEnabled ? 'Save staff and their initial wishes to an event you own on AWS.' : 'Demo mode: staff and wishes are saved in this browser only.'}</p>
+        <p>Ask them what would help this winter, and record one to three wishes.</p>
       </div>
 
-      {saved && <Notice type="success">{saved.displayName} was saved to AWS. Staff ID: {saved.staffId}</Notice>}
       <form className="card form" onSubmit={(e) => submit(e, false)}>
+        <Notice type="success" onClose={() => setSaved(null)}>{saved}</Notice>
         <Notice type="error" onClose={() => setError(null)}>{error}</Notice>
         {liveEventEnabled && (
           <div className="field">
@@ -101,23 +103,41 @@ export default function AddStaff() {
           <input id="staff-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} placeholder="e.g. Security (night shift)" />
         </div>
 
-        <div className="field">
-          <span className="field-label">Wishes (1–{MAX_WISHES} required)</span>
+        <section className="staff-wishes" aria-labelledby="wishes-title">
+          <header>
+            <h2 id="wishes-title">Gift wishes</h2>
+            <p className="hint" id="wish-guidance">
+              Add 1–{MAX_WISHES} wishes. Include at least one for ₹{AFFORDABLE_LIMIT} or less.
+              Each gift can cost up to ₹{MAX_WISH_PRICE.toLocaleString('en-IN')}.
+            </p>
+          </header>
           {wishes.map((w, i) => (
-            <div key={i} className="wish-row">
-              <input aria-label={`Wish ${i + 1}`} value={w.item} onChange={(e) => updateWish(i, 'item', e.target.value)} placeholder={i === 0 ? 'e.g. Warm jacket, size L' : 'Optional'} />
-              <input aria-label={`Wish ${i + 1} price in rupees`} type="number" min="1" max={MAX_WISH_PRICE} inputMode="numeric" value={w.price} onChange={(e) => updateWish(i, 'price', e.target.value)} placeholder="₹" />
-              <input
-                style={{ gridColumn: '1 / -1' }}
-                aria-label={`Wish ${i + 1} note`}
-                value={w.note}
-                onChange={(e) => updateWish(i, 'note', e.target.value)}
-                placeholder={`Optional note (up to ${LIMITS.note} characters)`}
-              />
-            </div>
+            <fieldset key={i} className="wish-group" aria-describedby="wish-guidance">
+              <legend>Wish {i + 1}{i > 0 && <span className="hint"> (optional)</span>}</legend>
+              <div className="wish-row">
+                <div className="field">
+                  <label htmlFor={`item-${i}`}>Gift</label>
+                  <input id={`item-${i}`} aria-label={`Wish ${i + 1} gift`} value={w.item}
+                    onChange={(e) => updateWish(i, 'item', e.target.value)}
+                    placeholder={i === 0 ? 'e.g. Warm jacket' : 'Gift name'} />
+                </div>
+                <div className="field">
+                  <label htmlFor={`price-${i}`}>Price (₹)</label>
+                  <input id={`price-${i}`} aria-label={`Wish ${i + 1} price in rupees`}
+                    type="number" min="1" max={MAX_WISH_PRICE} inputMode="numeric" value={w.price}
+                    onChange={(e) => updateWish(i, 'price', e.target.value)} placeholder={i === 0 ? '500' : '₹'} />
+                </div>
+                <div className="field wish-note">
+                  <label htmlFor={`note-${i}`}>Note <span className="hint">(optional)</span></label>
+                  <textarea id={`note-${i}`} aria-label={`Wish ${i + 1} note`} rows={1} value={w.note}
+                    onChange={(e) => updateWish(i, 'note', e.target.value)}
+                    placeholder="Size, colour or other details" />
+                </div>
+              </div>
+            </fieldset>
           ))}
-          <span className="hint">Titles can be up to {LIMITS.title} characters. Each wish can cost up to ₹{MAX_WISH_PRICE.toLocaleString('en-IN')}. At least one must cost ₹{AFFORDABLE_LIMIT} or less.</span>
-        </div>
+          <p className="hint">Up to {LIMITS.title} characters per gift name and {LIMITS.note} per note.</p>
+        </section>
 
         <label className="checkbox">
           <input type="checkbox" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} />
@@ -125,7 +145,7 @@ export default function AddStaff() {
         </label>
 
         <div className="row">
-          <button className="button button-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+          <button className="button button-primary" disabled={busy}>{busy ? 'Saving…' : 'Save staff member'}</button>
           <button type="button" className="button" disabled={busy} onClick={(e) => submit(e, true)}>Save and add another</button>
         </div>
       </form>

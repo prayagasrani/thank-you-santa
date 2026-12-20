@@ -28,7 +28,7 @@ export default function WishList() {
   }, [load]);
 
   async function claim(staff) {
-    const wishId = selected[staff.id] ?? staff.wishes.find((w) => w.affordable)?.id;
+    const wishId = selected[staff.id] ?? staff.wishes[0].id;
     setBusyId(staff.id);
     setNotice(null);
     try {
@@ -36,6 +36,7 @@ export default function WishList() {
       navigate('/resident/my-gift');
     } catch (e) {
       setNotice({ type: 'error', text: e.message });
+      await load();
       setBusyId(null);
     }
   }
@@ -47,14 +48,15 @@ export default function WishList() {
   return (
     <div className="stack">
       <div className="page-head">
-        <h1>Who needs a gift</h1>
-        <p>Showing wishes up to {rupees(data.budget)}. Pick one person; they’ll disappear from everyone else’s list.</p>
+        <h1>Staff wish list</h1>
+        <p>{myGift ? 'You already have a gift. You can still browse open wishes.' :
+          `Choose one gift up to ${rupees(data.budget)}.`}</p>
       </div>
 
       {myGift && (
         <Notice type="success">
-          You’re getting <strong>{myGift.wish.item}</strong> for {myGift.staffName}.{' '}
-          <Link to="/resident/my-gift">See drop-off details</Link>
+          {myGift.status === 'received' ? 'Reception has received' : 'You’re getting'} <strong>{myGift.wish.item}</strong> for {myGift.staffName}.{' '}
+          <Link to="/resident/my-gift">View my gift</Link>
         </Notice>
       )}
       {notice && (
@@ -69,12 +71,12 @@ export default function WishList() {
           <p>{data.hiddenCount > 0 ? 'No open wishes fit your budget right now.' : 'There are no open wishes right now.'}</p>
         </div>
       ) : (
-        <div className="stack">
+        <div className="wish-grid">
           {data.staff.map((s) => (
             <StaffWishCard
               key={s.id}
               staff={s}
-              selectedWishId={selected[s.id] ?? s.wishes.find((w) => w.affordable)?.id}
+              selectedWishId={selected[s.id] ?? s.wishes[0].id}
               onSelect={(wishId) => setSelected({ ...selected, [s.id]: wishId })}
               onClaim={() => claim(s)}
               busy={busyId === s.id}

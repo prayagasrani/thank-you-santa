@@ -8,6 +8,8 @@ import { formatDate, rupees, timeLeft } from '../../utils/format';
 export default function MyGift() {
   const [gift, setGift] = useState(undefined);
   const [event, setEvent] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const [releasing, setReleasing] = useState(false);
   const [notice, setNotice] = useState(null);
 
   const load = useCallback(async () => {
@@ -24,6 +26,21 @@ export default function MyGift() {
     load();
   }, [load]);
 
+  async function release() {
+    setReleasing(true);
+    try {
+      await api.releaseClaim(gift.labelCode);
+      setGift(null);
+      setNotice({ type: 'success', text: gift.staffName + ' is back on the wish list.' });
+    } catch (error) {
+      setNotice({ type: 'error', text: error.message });
+      await load();
+    } finally {
+      setReleasing(false);
+      setConfirming(false);
+    }
+  }
+
   if (gift === undefined) {
     return notice ? <Notice type={notice.type}>{notice.text}</Notice> : <p className="muted">Loading…</p>;
   }
@@ -34,7 +51,7 @@ export default function MyGift() {
         {notice && <Notice type={notice.type}>{notice.text}</Notice>}
         <div className="card empty">
           <div className="big" aria-hidden="true">🎁</div>
-          <p>You haven’t picked anyone yet.</p>
+          <p>You have no active gift.</p>
           <Link className="button button-primary" to="/resident">See who needs a gift</Link>
         </div>
       </div>
@@ -48,7 +65,7 @@ export default function MyGift() {
       <div className="page-head">
         <h1>My gift</h1>
         <p>
-          You’re getting a gift for <strong>{gift.staffName}</strong> ({gift.staffRole}).
+          {received ? 'Reception has the gift for' : 'You’re getting a gift for'} <strong>{gift.staffName}</strong> · {gift.staffRole}
         </p>
       </div>
 
@@ -71,7 +88,7 @@ export default function MyGift() {
 
         <ol className="steps">
           <li className="done">Picked</li>
-          <li className={received ? 'done' : ''}>Received at reception</li>
+          <li className={received ? 'done' : ''}>{received ? "Received at reception" : "Awaiting drop-off"}</li>
         </ol>
 
         {received ? (
@@ -88,6 +105,17 @@ export default function MyGift() {
                 {gift.staffName} goes back on the list.
               </p>
             )}
+            {!gift.group && (confirming ? (
+              <div className="stack">
+                <p>Release this gift? Another resident can then pick {gift.staffName}.</p>
+                <div className="row">
+                  <button className="button" disabled={releasing} onClick={() => setConfirming(false)}>Keep gift</button>
+                  <button className="button button-danger" disabled={releasing} onClick={release}>Confirm release</button>
+                </div>
+              </div>
+            ) : (
+              <button className="button" onClick={() => setConfirming(true)}>Release gift</button>
+            ))}
           </>
         )}
       </div>

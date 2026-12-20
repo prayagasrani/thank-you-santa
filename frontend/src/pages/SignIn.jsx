@@ -1,15 +1,16 @@
+import ChristmasVillage from '../components/ChristmasVillage';
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { api, isMock } from '../api';
 import Notice from '../components/Notice';
 import { rupees } from '../utils/format';
 import { useAuth } from '../auth/AuthProvider';
-
-const BUDGETS = [300, 500, 1000, 1500];
+import { JOIN_BUDGETS } from '../api/joinEvent';
 
 export default function SignIn() {
   const navigate = useNavigate();
   const { account } = useAuth();
+  const [lit, setLit] = useState(true);
   const [role, setRole] = useState('resident');
   const [form, setForm] = useState({ name: '', flat: '', budget: 500 });
   const [demoResidents, setDemoResidents] = useState([]);
@@ -38,19 +39,43 @@ export default function SignIn() {
   const update = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
   return (
-    <div className="stack">
-      <div className="page-head">
-        <h1>Thank the people who keep our building running</h1>
-        <p>Pick a winter gift that a guard, cleaner or driver actually asked for. Everyone gets exactly one.</p>
-      </div>
+    <div className="welcome">
+      <section className="postcard" data-lit={lit}>
+        <svg className="ornaments" viewBox="0 0 480 92" aria-hidden="true">
+          {[35, 65, 415, 445].map((x, i) => (
+            <g key={x} transform={`translate(${x} ${[64, 32, 39, 71][i]})`}>
+              <path d="M0 -80V-8" stroke="#dcb978" />
+              {i === 1 || i === 2 ? (
+                <path d="M0 -11Q1 -1 8 0Q1 1 0 11Q-1 1 -8 0Q-1 -1 0 -11" fill="#ffe0a0" />
+              ) : (
+                <>
+                  <rect x="-4" y="-15" width="8" height="6" rx="1" fill="#e0b569" />
+                  <circle r="12" fill="#bd3946" />
+                  <path d="M-12 0L-8 3 -4 -2 0 3 4 -2 8 3 12 0" stroke="#ffdf97" strokeWidth="2" fill="none" />
+                  <path d="M-8 -5l3 -2" stroke="#ffb9a6" strokeWidth="2" strokeLinecap="round" />
+                </>
+              )}
+            </g>
+          ))}
+        </svg>
+        <div className="kicker">Community gift exchange</div>
+        <h1>A little Christmas <em>thank you.</em></h1>
+        <p>Choose a gift from the wish list of someone who keeps your building running.</p>
+        <button type="button" className="tree-switch" aria-pressed={lit} aria-label="Town lights"
+          onClick={() => setLit(!lit)}>
+          <span aria-hidden="true">✦</span> {lit ? 'Turn off the lights' : 'Light up the town'}
+        </button>
+        <ChristmasVillage />
+      </section>
 
-      <div className="card">
-        <p className="hint">{account ? `Signed in as ${account.name}. Choose a role for the local demo.` : 'Demo sign-in — Cognito is not configured.'}</p>
-        <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={role === 'resident'} className={`tab ${role === 'resident' ? 'active' : ''}`} onClick={() => setRole('resident')}>
+      <div className="card entry">
+        <h2>Join the celebration</h2>
+        <p className="muted">{account ? `Welcome, ${account.name}. Choose your role.` : 'Choose your role to get started.'}</p>
+        <div className="tabs" role="group" aria-label="Sign in as">
+          <button disabled={busy} aria-pressed={role === 'resident'} className={`tab ${role === 'resident' ? 'active' : ''}`} onClick={() => { setError(null); setRole('resident'); }}>
             I’m a resident
           </button>
-          <button role="tab" aria-selected={role === 'organizer'} className={`tab ${role === 'organizer' ? 'active' : ''}`} onClick={() => setRole('organizer')}>
+          <button disabled={busy} aria-pressed={role === 'organizer'} className={`tab ${role === 'organizer' ? 'active' : ''}`} onClick={() => { setError(null); setRole('organizer'); }}>
             I’m the organizer
           </button>
         </div>
@@ -67,7 +92,7 @@ export default function SignIn() {
           >
             {!account && <div className="field">
               <label htmlFor="name">Your name</label>
-              <input id="name" value={form.name} onChange={update('name')} autoComplete="given-name" required />
+              <input id="name" placeholder="e.g. Maya" value={form.name} onChange={update('name')} autoComplete="given-name" required />
             </div>}
             <div className="field">
               <label htmlFor="flat">Flat number</label>
@@ -76,9 +101,9 @@ export default function SignIn() {
             <div className="field">
               <label htmlFor="budget">How much would you like to spend?</label>
               <select id="budget" value={form.budget} onChange={update('budget')}>
-                {BUDGETS.map((b) => (
+                {JOIN_BUDGETS.map((b) => (
                   <option key={b} value={b}>
-                    Up to {rupees(b)}{b === 1500 ? '+' : ''}
+                    {'Up to ' + rupees(b)}
                   </option>
                 ))}
               </select>
@@ -90,7 +115,7 @@ export default function SignIn() {
           </form>
         ) : (
           <div className="form">
-            <p className="muted">Set up the event, add staff wishes and track gifts as they arrive at reception.</p>
+            <p className="muted">Set the gift deadline and handover date, then record staff wishes.</p>
             <button className="button button-primary button-block" disabled={busy} onClick={() => submit({ role: 'organizer' })}>
               {busy ? 'Signing in…' : 'Continue as organizer'}
             </button>
@@ -99,13 +124,13 @@ export default function SignIn() {
       </div>
 
       {isMock && !account && role === 'resident' && demoResidents.length > 0 && (
-        <div className="card">
-          <h2>Demo: sign in as a sample resident</h2>
-          <p className="muted">Tip: open a second tab as another resident to see what happens when two people pick the same person.</p>
-          <div className="chips" style={{ marginTop: 10 }}>
+        <div className="samples">
+          <h2>Try a demo profile</h2>
+          <p className="muted">Choose a profile to use its saved flat number and budget.</p>
+          <div className="chips">
             {demoResidents.map((r) => (
               <button key={r.id} className="chip" disabled={busy} onClick={() => submit({ role: 'resident', name: r.name, flat: r.flat })}>
-                {r.name} · {r.flat} · {rupees(r.budget)}
+                <strong>{r.name}</strong><span>{r.flat} · {rupees(r.budget)}</span>
               </button>
             ))}
           </div>

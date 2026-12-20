@@ -3,7 +3,37 @@
 > Residents of a building give the staff who work through winter a gift those staff actually asked for.
 > The app makes sure everyone gets exactly one gift, even the people with expensive wishes.
 
-## How it works
+## Try the local demo
+
+1. Choose **Maya** on the sign-in screen. Pick a wish and select **I’ll get this one**. **My gift** shows the code to write on the package. You can release an individual gift before reception receives it.
+2. Sign out and choose **I’m the organizer** in the same browser. Enter the gift code under **Record a drop-off** and select **Mark received**. The progress bar counts gifts at reception.
+3. Choose **Fill the gaps** to assign open wishes. Review the assignment count, group gifts and any funding gaps. Sign back in as a resident to see their gift.
+
+The demo shares event data across tabs in the same browser. Refresh the dashboard to see changes from another tab. The [live app](https://thank-you-santa.amplify.app) runs entirely on AWS, including sign-in, event creation, staff and wish management, joining events, gift claims, Fill the gaps and reception check-in. When AWS isn't configured, the local demo uses sample data in your browser.
+
+## Demo screenshots
+
+![Thank-You Santa homepage with the Christmas village, resident sign-in form and demo profiles](docs/screenshots/homepage.png)
+
+### Resident experience on mobile
+
+| Sign in | Choose a wish | Drop-off label |
+| --- | --- | --- |
+| ![Sample resident profiles](docs/screenshots/sign-in.png) | ![Maya’s affordable wishes](docs/screenshots/resident.png) | ![Gift label and release controls](docs/screenshots/my-gift.png) |
+
+### Organizer setup
+
+| Organizer sign-in | Event settings |
+| --- | --- |
+| ![Organizer sign-in](docs/screenshots/welcome.png) | ![Event name, dates and budget](docs/screenshots/event.png) |
+
+![Add a staff member and record up to three wishes](docs/screenshots/staff.png)
+
+### Organizer dashboard
+
+![Organizer dashboard showing reception progress and matching results](docs/screenshots/organizer.png)
+
+## Planned workflow
 
 1. **Setup.** The organizer creates an event (gift deadline and handover date). They talk to each staff member, get their consent and record 1–3 wishes. At least one wish must cost ₹500 or less.
 2. **Residents join.** The invite link goes to the building's WhatsApp group. The organizer verifies each flat and privately shares its single-use code. One resident per flat can join each event. Residents sign in, enter their flat number and choose a fixed maximum budget (₹300 or multiples of ₹500 up to ₹5,000).
