@@ -52,43 +52,55 @@ export async function openStaff(send, table, PK, event, cleanupTime) {
 async function releaseExpired(send, table, PK, item, event, options) {
   const { staffId, claimedBy, claimedFlat, expiresAt, labelCode } = item;
   if (!staffId || !claimedBy || !claimedFlat || !labelCode || !(Date.parse(expiresAt) <= Date.now())) return;
-  const target = SK => ({ TableName: table, Key: { PK, SK } });
-  const staff = target('STAFF#' + staffId);
   try {
-    await send('write', { TransactItems: [
-      { ConditionCheck: {
-        ...target('META'),
-        ConditionExpression: '#phase = :picking AND ' +
-          (event.giftDeadline ? 'giftDeadline = :deadline' : 'attribute_not_exists(giftDeadline)'),
-        ExpressionAttributeNames: { '#phase': 'phase' },
-        ExpressionAttributeValues: {
-          ':picking': 'PICKING', ...(event.giftDeadline ? { ':deadline': event.giftDeadline } : {}),
-        },
-      } },
-      { Update: {
-        ...staff,
-        ConditionExpression: '#status = :claimed AND claimedBy = :user AND claimedFlat = :flat AND expiresAt = :expiry AND labelCode = :label',
-        UpdateExpression: 'SET #status = :open REMOVE claimedBy, claimedFlat, claimedWishId, claimedAt, expiresAt, labelCode',
-        ExpressionAttributeNames: { '#status': 'status' },
-        ExpressionAttributeValues: {
-          ':claimed': 'CLAIMED', ':open': 'OPEN', ':user': claimedBy, ':flat': claimedFlat,
-          ':expiry': expiresAt, ':label': labelCode,
-        },
-      } },
-      { Update: {
-        ...target('MEMBER#' + claimedBy), ConditionExpression: 'claimedStaffId = :staff',
-        UpdateExpression: 'REMOVE claimedStaffId', ExpressionAttributeValues: { ':staff': staffId },
-      } },
-      { Delete: {
-        ...target('FLAT#' + claimedFlat), ConditionExpression: 'staffId = :staff AND userId = :user',
-        ExpressionAttributeValues: { ':staff': staffId, ':user': claimedBy },
-      } },
-    ] }, options);
+    await send('write', releaseTransaction(table, PK, item, event), options);
     return { ...item, status: 'OPEN' };
   } catch (error) {
-    if (!['TransactionCanceledException', 'TransactionConflictException'].includes(error.name)) throw error;
-    if (error.CancellationReasons?.some(r => !['None', 'ConditionalCheckFailed', 'TransactionConflict'].includes(r.Code))) throw error;
+    if (!releaseConflict(error)) throw error;
     // Another refresh may have finished first. Never display a stale claim as open.
-    return (await send('get', { ...staff, ConsistentRead: true }, options)).Item;
+    return (await send('get', { TableName: table, Key: { PK, SK: 'STAFF#' + staffId }, ConsistentRead: true }, options)).Item;
   }
+}
+
+export function releaseConflict(error) {
+  if (error.name === 'TransactionConflictException') return true;
+  return error.name === 'TransactionCanceledException' &&
+    (!error.CancellationReasons || error.CancellationReasons.every(r =>
+      ['None', 'ConditionalCheckFailed', 'TransactionConflict'].includes(r.Code)));
+}
+
+// Bind both manual release and expiry to one reservation, even after a reclaim.
+export function releaseTransaction(table, PK, item, event) {
+  const { staffId, claimedBy, claimedFlat, expiresAt, labelCode } = item;
+  const target = SK => ({ TableName: table, Key: { PK, SK } });
+  const staff = target('STAFF#' + staffId);
+  return { TransactItems: [
+    { ConditionCheck: {
+      ...target('META'),
+      ConditionExpression: '#phase = :picking AND ' +
+        (event.giftDeadline ? 'giftDeadline = :deadline' : 'attribute_not_exists(giftDeadline)'),
+      ExpressionAttributeNames: { '#phase': 'phase' },
+      ExpressionAttributeValues: {
+        ':picking': 'PICKING', ...(event.giftDeadline ? { ':deadline': event.giftDeadline } : {}),
+      },
+    } },
+    { Update: {
+      ...staff,
+      ConditionExpression: '#status = :claimed AND claimedBy = :user AND claimedFlat = :flat AND expiresAt = :expiry AND labelCode = :label AND attribute_not_exists(contributors)',
+      UpdateExpression: 'SET #status = :open REMOVE claimedBy, claimedFlat, claimedWishId, claimedAt, expiresAt, labelCode',
+      ExpressionAttributeNames: { '#status': 'status' },
+      ExpressionAttributeValues: {
+        ':claimed': 'CLAIMED', ':open': 'OPEN', ':user': claimedBy, ':flat': claimedFlat,
+        ':expiry': expiresAt, ':label': labelCode,
+      },
+    } },
+    { Update: {
+      ...target('MEMBER#' + claimedBy), ConditionExpression: 'claimedStaffId = :staff',
+      UpdateExpression: 'REMOVE claimedStaffId', ExpressionAttributeValues: { ':staff': staffId },
+    } },
+    { Delete: {
+      ...target('FLAT#' + claimedFlat), ConditionExpression: 'staffId = :staff AND userId = :user',
+      ExpressionAttributeValues: { ':staff': staffId, ':user': claimedBy },
+    } },
+  ] };
 }

@@ -102,6 +102,84 @@ test('parallel writes against DynamoDB Local', { skip: process.env.TEST_DYNAMODB
     await client.send(new DeleteTableCommand({ TableName }));
     client.destroy();
   });
+  for (const scenario of ['double release', 'expiry', 'receipt', 'reclaim', 'wrong lock']) {
+    await t.test('release vs ' + scenario, { timeout: 10000 }, async () => {
+      const eventId = 'release-' + scenario;
+      const PK = 'EVENT#' + eventId;
+      const req = { ...request(), pathParameters: { eventId } };
+      const commands = { get: GetCommand, query: QueryCommand, write: TransactWriteCommand };
+      const send = (op, params) => client.send(new commands[op](params));
+      const get = async SK => (await send('get', { TableName, Key: { PK, SK }, ConsistentRead: true })).Item;
+      const put = Item => client.send(new PutCommand({ TableName, Item }));
+      for (const [SK, row] of Object.entries(rows)) await put({ PK, SK, ...row });
+      const claim = createHandler(send, TableName);
+      const first = await claim(req);
+      assert.equal(first.statusCode, 201, first.body);
+      const { labelCode } = JSON.parse(first.body).gift;
+      const releaseReq = { ...req, body: JSON.stringify({ labelCode }) };
+      const release = require('../functions/release-claim').createHandler;
+      const staffKey = 'STAFF#meena';
+      const original = await get(staffKey);
+      if (scenario === 'expiry') await put({ ...original, expiresAt: new Date(0).toISOString() });
+      if (scenario === 'wrong lock') await put({ ...await get('FLAT#A'), userId: 'other' });
+
+      // Force the competing operation between the release reads and commit.
+      let attempted = false;
+      const handler = release(async (op, params) => {
+        if (op === 'write') {
+          attempted = true;
+          if (scenario === 'double release') {
+            const winner = await release(send, TableName)(releaseReq);
+            assert.equal(winner.statusCode, 200);
+          } else if (scenario === 'expiry') {
+            const list = require('../functions/list-wishes').createHandler(send, TableName);
+            assert.equal((await list(req)).statusCode, 200);
+          } else if (scenario === 'receipt') {
+            await send('write', { TransactItems: [{ Update: {
+              TableName, Key: { PK, SK: staffKey },
+              ConditionExpression: '#s = :claimed AND labelCode = :label',
+              UpdateExpression: 'SET #s = :received',
+              ExpressionAttributeNames: { '#s': 'status' },
+              ExpressionAttributeValues: { ':claimed': 'CLAIMED', ':received': 'RECEIVED', ':label': labelCode },
+            } }] });
+          }
+        }
+        return send(op, params);
+      }, TableName);
+      const result = await handler(releaseReq);
+      assert.ok(attempted);
+      if (scenario === 'reclaim') {
+        assert.equal(result.statusCode, 200, result.body);
+        const next = await claim(req);
+        assert.equal(next.statusCode, 201, next.body);
+        const newLabel = JSON.parse(next.body).gift.labelCode;
+        assert.notEqual(newLabel, labelCode);
+        const delayed = await release(send, TableName)(releaseReq);
+        assert.equal(JSON.parse(delayed.body).error.code, 'CONFLICT');
+        assert.equal((await get(staffKey)).labelCode, newLabel);
+      } else {
+        assert.equal(result.statusCode, 409, result.body);
+        const expected = { receipt: 'CANNOT_RELEASE', 'wrong lock': 'CONFLICT' };
+        assert.equal(JSON.parse(result.body).error.code, expected[scenario] ?? 'NO_GIFT');
+        assert.equal((await get('META')).labelCounter, 12);
+      }
+      const staff = await get(staffKey);
+      const member = await get('MEMBER#a');
+      const lock = await get('FLAT#A');
+      if (scenario === 'double release' || scenario === 'expiry') {
+        assert.equal(staff.status, 'OPEN');
+        assert.equal(staff.labelCode, undefined);
+        assert.equal(member.claimedStaffId, undefined);
+        assert.equal(lock, undefined);
+      } else {
+        assert.equal(staff.status, scenario === 'receipt' ? 'RECEIVED' : 'CLAIMED');
+        assert.equal(member.claimedStaffId, 'meena');
+        assert.equal(lock.userId, scenario === 'wrong lock' ? 'other' : 'a');
+        if (scenario === 'wrong lock') assert.deepEqual(staff, original);
+      }
+    });
+  }
+
   await t.test('simultaneous list refreshes reopen an expired gift and free both locks once', async () => {
     const PK = 'EVENT#expiry';
     const put = Item => client.send(new PutCommand({ TableName, Item }));
