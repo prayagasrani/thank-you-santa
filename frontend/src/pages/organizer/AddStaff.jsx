@@ -1,3 +1,4 @@
+import WinterHeader from '../../components/WinterHeader';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
@@ -75,11 +76,11 @@ export default function AddStaff() {
 
   return (
     <div className="stack">
-      <div className="page-head">
+      <WinterHeader>
         <h1>Add a staff member</h1>
         <p>{liveEventEnabled ? 'Save staff and their initial wishes to an event you own on AWS.' : 'Demo mode: staff and wishes are saved in this browser only.'}</p>
         <p>Ask them what would help this winter, and record one to three wishes.</p>
-      </div>
+      </WinterHeader>
 
       <form className="card form" onSubmit={(e) => submit(e, false)}>
         <Notice type="success" onClose={() => setSaved(null)}>{saved}</Notice>
