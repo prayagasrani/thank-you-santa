@@ -4,6 +4,7 @@ import { JOIN_BUDGETS, joinEvent, validFlat } from '../../api/joinEvent';
 import { useAuth } from '../../auth/AuthProvider';
 import { getIdToken } from '../../auth/cognito';
 import Notice from '../../components/Notice';
+import LiveWishes from './LiveWishes';
 import { rupees } from '../../utils/format';
 
 const apiUrl = import.meta.env.VITE_API_URL?.trim();
@@ -48,7 +49,11 @@ export default function JoinEvent() {
     <section className="card stack">
       <h1>You joined {joined.event.name}</h1>
       <p>Flat {joined.membership.flat} · Budget up to {rupees(joined.membership.budget)}</p>
-      <p>The live wish list isn’t connected yet. Keep this invite link for when it’s ready.</p>
+      {import.meta.env.VITE_ENABLE_LIVE_WISHES === 'true' ? (
+        <LiveWishes apiUrl={apiUrl} eventId={joined.event.eventId} />
+      ) : (
+        <p>The live wish list isn’t enabled yet. Keep this event link for when it’s ready.</p>
+      )}
       <div><Link className="button" to="/">Back to home</Link></div>
     </section>
   );
