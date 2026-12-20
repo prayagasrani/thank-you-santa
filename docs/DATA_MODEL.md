@@ -18,6 +18,8 @@ belongs to one event shares a partition key, so one Query loads a whole event.
 | Staff submission | `EVENT#<eventId>` | `STAFF_REQUEST#<submissionId>` | – | – |
 | Staff member (with wishes) | `EVENT#<eventId>` | `STAFF#<staffId>` | – | – |
 | Resident (member) | `EVENT#<eventId>` | `MEMBER#<userId>` | `USER#<userId>` | `EVENT#<joinedAt>` |
+| Flat invite | `EVENT#<eventId>` | `FLAT_INVITE#<normalizedFlat>` | – | – |
+| Flat membership | `EVENT#<eventId>` | `FLAT_MEMBER#<normalizedFlat>` | – | – |
 | Flat lock | `EVENT#<eventId>` | `FLAT#<flatNumber>` | – | – |
 
 `userId` is the Cognito `sub` of the signed-in user.
@@ -66,6 +68,17 @@ DynamoDB lets exactly one write succeed.
 | eventName | copied from the event, for the "my events" list |
 | claimedStaffId | Present while this resident has a gift. Remove on release or expiry. |
 | joinedAt, updatedAt | ISO timestamps |
+
+### Flat invite
+Store only the SHA-256 digest (`codeHash`) of a random 128-bit code. First join and moves delete the matching destination code in the membership transaction. Reissue overwrites the digest. Organizer correction checks event ownership, registration timestamps, flat ownership and absence of a gift before deleting the resident and reservation and issuing a replacement atomically.
+
+### Flat membership
+Normalize the flat to uppercase and remove whitespace, hyphens and slashes for this key.
+Store the owning `userId`. Join writes this reservation and the resident together, checking the event is still open.
+A move requires an unclaimed resident, reserves the destination and deletes the previous reservation only if owned by that resident.
+Claim expiry and release leave this record untouched.
+
+Before enabling join for events with pre-existing residents, resolve duplicate normalized flats and backfill one reservation per resident.
 
 ### Flat lock
 Written in the same transaction as the claim, with `attribute_not_exists(PK)`. A second

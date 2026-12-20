@@ -6,7 +6,7 @@
 ## How it works
 
 1. **Setup.** The organizer creates an event (gift deadline and handover date). They talk to each staff member, get their consent and record 1–3 wishes. At least one wish must cost ₹500 or less.
-2. **Residents join.** The invite link goes to the building's WhatsApp group. Residents sign in, enter their flat number and choose a fixed maximum budget (₹300 or multiples of ₹500 up to ₹5,000).
+2. **Residents join.** The invite link goes to the building's WhatsApp group. The organizer verifies each flat and privately shares its single-use code. One resident per flat can join each event. Residents sign in, enter their flat number and choose a fixed maximum budget (₹300 or multiples of ₹500 up to ₹5,000).
 3. **Self-pick.** Each resident sees only wishes within their budget, with the hardest-to-cover staff first, and taps *"I'll get this one"*. That staff member disappears from everyone's list. If two people tap at once, only one succeeds. Each flat can claim only once.
 4. **Dropouts.** A claim with no gift dropped off within 48 hours goes back on the list, and so does one the resident releases. Nobody learns who had claimed it.
 5. **Fill the gaps.** The organizer matches the remaining staff with residents who haven't picked, hardest first. Expensive wishes become group gifts. If the budget still falls short, the dashboard shows it (e.g. *"Meena needs ₹300 more"*).

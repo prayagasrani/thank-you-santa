@@ -203,6 +203,40 @@ Resources:
             Path: /events/{eventId}/wishes
             Method: GET
 
+  JoinEventFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/join-event/
+      Layers: [!Ref WishValidationLayer, !Ref WishListLayer]
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SantaTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:ConditionCheckItem
+                - dynamodb:DeleteItem
+                - dynamodb:UpdateItem
+                - dynamodb:PutItem
+              Resource: !GetAtt SantaTable.Arn
+      Events:
+        FlatInvite:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/flat-invites
+            Method: POST
+        JoinEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /events/{eventId}/join
+            Method: POST
+
   ClaimWishFunction:
     Type: AWS::Serverless::Function
     Properties:
