@@ -230,15 +230,22 @@ Errors: `NOT_A_MEMBER` (join first), `EVENT_NOT_FOUND`.
 
 ### `POST /events/{eventId}/claims`: "I'll get this one"
 ```json
-{ "staffId": "a3f9kq", "wishId": "w8kq2a" }
+{ "staffId": "a3f9kq", "wishId": "w8kq2a", "expectedPrice": 450 }
 ```
 `201` → `{ "gift": Gift }`
 
+Send `expectedPrice` as the numeric price shown when the resident confirmed (₹1–₹5,000 in whole rupees). Keep that value on retries. The API compares it with the stored wish price on every attempt. An increase or decrease returns `409 CONFLICT` with `details.field` set to `expectedPrice`. Reload the wish and obtain fresh confirmation before submitting again. Never automatically substitute the latest price.
+
+Retrying the same active self-pick by the same resident returns the existing gift with its original label and expiry. It does not create another claim. If the selected wish’s price, title or note changes during a transaction retry, the API returns `409 CONFLICT`. Reload the list and ask the resident to confirm again.
+
 | Error | HTTP | Show the user |
 |---|---|---|
+| `VALIDATION_ERROR` | 400 | Check the required staff ID, wish ID and confirmed price. |
 | `ALREADY_TAKEN` | 409 | "Someone just picked Meena. Choose another." Then reload the list |
 | `FLAT_ALREADY_CLAIMED` | 409 | "Your flat is already buying a gift." |
 | `ALREADY_HAVE_GIFT` | 409 | "You're already buying for someone." |
+| `CONFLICT` | 409 | Availability changed. Refresh the list. |
+| `PICKING_CLOSED` | 409 | Gift selection has closed. |
 | `OVER_BUDGET` | 400 | "This wish is above your budget." |
 | `NOT_A_MEMBER` | 403 | Send to the join screen |
 | `STAFF_NOT_FOUND` / `WISH_NOT_FOUND` | 404 | Reload the list |
