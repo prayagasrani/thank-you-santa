@@ -50,6 +50,33 @@ export default function LiveWishes({ apiUrl, eventId }) {
     }
   }
 
+  async function release() {
+    if (claiming.current || !gift?.canRelease || !window.confirm(`Release gift ${gift.labelCode}? Another resident can then claim it.`)) return;
+    claiming.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      await api.release(gift.labelCode);
+      setGift(null);
+      reload();
+    } catch (error) {
+      if (error.code === 'NO_GIFT') {
+        setGift(null);
+        reload();
+      } else {
+        if (['CONFLICT', 'CANNOT_RELEASE'].includes(error.code)) {
+          setGift(previous => ({ ...previous, canRelease: false }));
+        }
+        setMessage(error.code === 'CONFLICT'
+          ? 'This reservation changed. Check the current gift with your organizer before trying again.'
+          : error.message);
+      }
+    } finally {
+      claiming.current = false;
+      setBusy(false);
+    }
+  }
+
   if (gift) return (
     <section className="card stack" aria-labelledby="live-gift-heading">
       <h2 id="live-gift-heading">My gift</h2>
@@ -57,6 +84,8 @@ export default function LiveWishes({ apiUrl, eventId }) {
       <p>{gift.wish.title} · {rupees(gift.wish.price)}</p>
       <p>Write this code on the gift and drop it at reception: <strong>{gift.labelCode}</strong></p>
       {gift.expiresAt && <p>Reservation expires {new Date(gift.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST.</p>}
+      <Notice type="error">{message}</Notice>
+      {gift.canRelease && !list?.closed && <div><button type="button" className="button button-danger" disabled={busy} onClick={release}>{busy ? 'Releasing…' : 'Release gift'}</button></div>}
       <p>Keep the label handy. Restoring this view after a refresh needs the My Gift API.</p>
     </section>
   );

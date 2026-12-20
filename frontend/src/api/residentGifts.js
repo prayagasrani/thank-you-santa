@@ -1,9 +1,9 @@
 export function residentApi(baseUrl, getIdToken, eventId, fetcher = fetch) {
-  async function request(path, body) {
+  async function request(path, body, method = body ? 'POST' : 'GET') {
     const token = await getIdToken();
     if (!token) throw new Error('Sign in again, then reopen the event link.');
     const response = await fetcher(`${baseUrl.replace(/\/+$/, '')}/events/${encodeURIComponent(eventId)}/${path}`, {
-      method: body ? 'POST' : 'GET',
+      method,
       headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
       cache: 'no-store',
@@ -20,6 +20,10 @@ export function residentApi(baseUrl, getIdToken, eventId, fetcher = fetch) {
   }
 
   return {
+    async release(labelCode) {
+      const data = await request('claims/mine', { labelCode }, 'DELETE');
+      if (data?.released !== true) throw new Error('AWS did not confirm the release. Retry with the same label.');
+    },
     async list() {
       const data = await request('wishes');
       if (!Array.isArray(data?.staff) || typeof data.closed !== 'boolean' || !Number.isFinite(data.budget)) {

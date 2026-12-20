@@ -1,0 +1,6 @@
+.dashboard-progress-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }
+.live-receipt-progress { display: block; width: 100%; height: 12px; accent-color: #176f44; }
+.dashboard-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.dashboard-counts dt { font-size: .85rem; color: var(--muted); }
+.dashboard-counts dd { margin: 0; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .dashboard-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
