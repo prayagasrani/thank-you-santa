@@ -49,6 +49,7 @@ export default function CreateEvent() {
       <p>Use this ID to add staff and wishes to this event. Resident joining isn’t connected yet.</p>
       <div className="row">
         <Link className="button button-primary" to={`/organizer/staff/new?${new URLSearchParams({ eventId: created.eventId })}`}>Add staff to this event</Link>
+        <Link className="button" to={`/organizer/invites?${new URLSearchParams({ eventId: created.eventId })}`}>Issue a flat invite</Link>
         <Link className="button" to="/organizer">Back to organizer setup</Link>
       </div>
     </section>
