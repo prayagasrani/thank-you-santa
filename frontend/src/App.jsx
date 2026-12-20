@@ -1,11 +1,15 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { api } from './api';
+import { rupees } from './utils/format';
 import Layout from './components/Layout';
 import RequireRole from './components/RequireRole';
 import SignIn from './pages/SignIn';
+import Dashboard from './pages/organizer/Dashboard';
 import AddStaff from './pages/organizer/AddStaff';
 import EventSettings from './pages/organizer/EventSettings';
 import CreateEvent, { liveEventEnabled } from './pages/organizer/CreateEvent';
 
+import ChristmasVillage from './components/ChristmasVillage';
 import WishList from './pages/resident/WishList';
 import MyGift from './pages/resident/MyGift';
 import JoinEvent from './pages/resident/JoinEvent';
@@ -16,7 +20,8 @@ import LiveDashboard, { liveDashboardEnabled } from './pages/organizer/LiveDashb
 
 function OrganizerHome() {
   return (
-    <section className="card stack">
+    <section className="card winter-banner">
+        <ChristmasVillage />
       <h1>Organizer setup</h1>
       <p>{liveEventEnabled ? 'Create a real event on AWS or use an existing event ID to add staff and their initial wishes.' : 'Set up the demo event and record gift wishes from staff who have agreed to take part.'}</p>
       <div className="row">
@@ -35,6 +40,20 @@ function OrganizerHome() {
   );
 }
 
+function ResidentHome() {
+  const { user } = api.getSession();
+  return (
+    <>
+      <section className="card winter-banner">
+        <ChristmasVillage />
+        <h2>Welcome, {user.name}</h2>
+        <p>Flat {user.flat} · Budget {rupees(user.budget)}{user.budget === 1500 && '+'}</p>
+      </section>
+      <WishList />
+    </>
+  );
+}
+
 export default function App() {
   return (
     <Routes>
@@ -42,11 +61,11 @@ export default function App() {
         <Route path="/" element={<SignIn />} />
         <Route path="/join/:eventId" element={<JoinEvent />} />
         <Route element={<RequireRole role="resident" />}>
-          <Route path="/resident" element={<WishList />} />
+          <Route path="/resident" element={<ResidentHome />} />
           <Route path="/resident/my-gift" element={<MyGift />} />
         </Route>
         <Route element={<RequireRole role="organizer" />}>
-          <Route path="/organizer" element={<OrganizerHome />} />
+          <Route path="/organizer" element={liveEventEnabled ? <OrganizerHome /> : <Dashboard />} />
           <Route path="/organizer/event" element={liveEventEnabled ? <CreateEvent /> : <EventSettings />} />
           <Route path="/organizer/staff/new" element={<AddStaff />} />
           <Route path="/organizer/wishes/new" element={<AddWish />} />
