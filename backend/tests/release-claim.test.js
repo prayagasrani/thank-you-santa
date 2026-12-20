@@ -16,10 +16,11 @@ function fixture() {
   };
   const rows = { META: event, 'MEMBER#me': member, 'STAFF#s': staff };
   const writes = [], reads = [], logs = [];
-  const run = async onWrite => {
+  const run = async (onWrite, onRead) => {
     const response = await createHandler(async (op, params) => {
       if (op === 'get') {
         reads.push(params);
+        onRead?.(params.Key.SK);
         return { Item: rows[params.Key.SK] };
       }
       writes.push(params.TransactItems);
@@ -138,3 +139,65 @@ test('base64 requests and privacy-safe outcome logs', async () => {
     { action: 'release-claim', status: 401, outcome: 'UNAUTHORIZED' },
   ]);
 });
+
+test('release between member and staff reads reports NO_GIFT without a write', async () => {
+  const f = fixture();
+  const [status, body] = await f.run(undefined, key => {
+    if (key === 'STAFF#s') {
+      f.rows['MEMBER#me'] = { flat: 'A' };
+      f.rows[key] = { staffId: 's', status: 'OPEN' };
+    }
+  });
+  assert.equal(status, 409);
+  assert.equal(body.error.code, 'NO_GIFT');
+  assert.equal(f.writes.length, 0);
+});
+
+function contention(...codes) {
+  return Object.assign(new Error(), codes.length ? {
+    name: 'TransactionCanceledException', CancellationReasons: codes.map(Code => ({ Code })),
+  } : { name: 'TransactionConflictException' });
+}
+
+test('retries both forms of temporary transaction contention', async () => {
+  const f = fixture();
+  const response = await f.run(() => {
+    if (f.writes.length === 1) throw contention();
+    if (f.writes.length === 2) throw contention('None', 'TransactionConflict');
+  });
+  assert.deepEqual(response, [200, { released: true }]);
+  assert.equal(f.writes.length, 3);
+  assert.deepEqual(f.writes[2], f.writes[0]);
+});
+
+test('bounds release retries when contention persists', async () => {
+  const f = fixture();
+  const [status, body] = await f.run(() => { throw contention(); });
+  assert.equal(status, 409);
+  assert.equal(body.error.code, 'CONFLICT');
+  assert.equal(f.writes.length, 4);
+});
+
+test('a conditional failure alongside contention prevents retry', async () => {
+  const f = fixture();
+  const [, body] = await f.run(() => { throw contention('TransactionConflict', 'ConditionalCheckFailed'); });
+  assert.equal(body.error.code, 'CONFLICT');
+  assert.equal(f.writes.length, 1);
+});
+
+for (const [name, change, code] of [
+  ['reclaim', f => f.staff.labelCode = 'THANKS-13', 'CONFLICT'],
+  ['release', f => delete f.member.claimedStaffId, 'NO_GIFT'],
+  ['picking closes', f => f.event.phase = 'ASSIGNED', 'CANNOT_RELEASE'],
+]) {
+  test('stops retrying after contention when ' + name, async () => {
+    const f = fixture();
+    const [status, body] = await f.run(() => {
+      change(f);
+      throw contention();
+    });
+    assert.equal(status, 409);
+    assert.equal(body.error.code, code);
+    assert.equal(f.writes.length, 1);
+  });
+}

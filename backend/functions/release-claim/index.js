@@ -1,3 +1,4 @@
+const { setTimeout: sleep } = require('node:timers/promises');
 const { withAuthenticatedUser } = require(process.env.LAMBDA_TASK_ROOT
   ? '/opt/nodejs/auth'
   : '../../shared/nodejs/auth');
@@ -17,6 +18,14 @@ function reply(statusCode, data) {
 
 function failure(status, code, message) {
   return reply(status, { error: { code, message } });
+}
+
+function temporaryContention(error) {
+  if (error.name === 'TransactionConflictException') return true;
+  const reasons = error.CancellationReasons;
+  return error.name === 'TransactionCanceledException' &&
+    reasons?.some(r => r.Code === 'TransactionConflict') &&
+    reasons.every(r => ['None', 'TransactionConflict'].includes(r.Code));
 }
 
 function createHandler(send, table, log = console.log) {
@@ -49,31 +58,42 @@ function createHandler(send, table, log = console.log) {
       const { pickingClosed } = await import(layer + '/cards.mjs');
       const { releaseTransaction, releaseConflict } = await import(layer + '/availability.mjs');
 
+      const noGift = () => failure(409, 'NO_GIFT', 'You have no gift to release.');
       async function currentClaim() {
         const [event, member] = await Promise.all([read('META'), read('MEMBER#' + sub)]);
         if (!event) return { error: missingEvent() };
         if (!member) return { error: failure(403, 'NOT_A_MEMBER', 'Join this event first.') };
-        if (!member.claimedStaffId) return { error: failure(409, 'NO_GIFT', 'You have no gift to release.') };
+        if (!member.claimedStaffId) return { error: noGift() };
         const staff = await read('STAFF#' + member.claimedStaffId);
         if (event.phase !== 'PICKING' || pickingClosed(event) ||
             staff?.status !== 'CLAIMED' || staff.staffId !== member.claimedStaffId ||
             staff.claimedBy !== sub || !member.flat || staff.claimedFlat !== member.flat ||
             staff.contributors !== undefined || !staff.labelCode || !staff.expiresAt) {
+          // Another release may have committed between the member and staff reads.
+          const latest = await read('MEMBER#' + sub);
+          if (!latest?.claimedStaffId) return { error: noGift() };
+          if (latest.claimedStaffId !== member.claimedStaffId) return { error: changed() };
           return { error: failure(409, 'CANNOT_RELEASE', 'This gift cannot be released.') };
         }
         if (staff.labelCode !== labelCode) return { error: changed() };
         return { event, staff };
       }
 
-      const claim = await currentClaim();
-      if (claim.error) return claim.error;
-      try {
-        await send('write', releaseTransaction(table, PK, claim.staff, claim.event));
-        return reply(200, { released: true });
-      } catch (error) {
-        if (!releaseConflict(error)) throw error;
-        // Recheck for a receipt or double tap. Never retry against a replacement gift.
-        return (await currentClaim()).error ?? changed();
+      const maxRetries = 3;
+      for (let attempt = 0; ; attempt++) {
+        const claim = await currentClaim();
+        if (claim.error) return claim.error;
+        try {
+          await send('write', releaseTransaction(table, PK, claim.staff, claim.event));
+          return reply(200, { released: true });
+        } catch (error) {
+          if (!releaseConflict(error)) throw error;
+          if (attempt >= maxRetries || !temporaryContention(error)) {
+            return (await currentClaim()).error ?? changed();
+          }
+          // Revalidate ownership, picking and the original label after backoff.
+          await sleep(Math.random() * 20 * 2 ** attempt);
+        }
       }
     } catch {
       return failure(500, 'INTERNAL', 'Could not release this gift. Please try again.');

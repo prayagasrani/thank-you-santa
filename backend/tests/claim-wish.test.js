@@ -102,7 +102,7 @@ test('parallel writes against DynamoDB Local', { skip: process.env.TEST_DYNAMODB
     await client.send(new DeleteTableCommand({ TableName }));
     client.destroy();
   });
-  for (const scenario of ['double release', 'expiry', 'receipt', 'reclaim', 'wrong lock']) {
+  for (const scenario of ['double release', 'release between reads', 'expiry', 'receipt', 'reclaim', 'wrong lock']) {
     await t.test('release vs ' + scenario, { timeout: 10000 }, async () => {
       const eventId = 'release-' + scenario;
       const PK = 'EVENT#' + eventId;
@@ -123,9 +123,13 @@ test('parallel writes against DynamoDB Local', { skip: process.env.TEST_DYNAMODB
       if (scenario === 'expiry') await put({ ...original, expiresAt: new Date(0).toISOString() });
       if (scenario === 'wrong lock') await put({ ...await get('FLAT#A'), userId: 'other' });
 
-      // Force the competing operation between the release reads and commit.
+      // Force the competing operation during the reads or just before commit.
       let attempted = false;
       const handler = release(async (op, params) => {
+        if (scenario === 'release between reads' && op === 'get' && params.Key.SK === staffKey) {
+          const winner = await release(send, TableName)(releaseReq);
+          assert.equal(winner.statusCode, 200);
+        }
         if (op === 'write') {
           attempted = true;
           if (scenario === 'double release') {
@@ -147,7 +151,7 @@ test('parallel writes against DynamoDB Local', { skip: process.env.TEST_DYNAMODB
         return send(op, params);
       }, TableName);
       const result = await handler(releaseReq);
-      assert.ok(attempted);
+      assert.equal(attempted, scenario !== 'release between reads');
       if (scenario === 'reclaim') {
         assert.equal(result.statusCode, 200, result.body);
         const next = await claim(req);
@@ -166,7 +170,7 @@ test('parallel writes against DynamoDB Local', { skip: process.env.TEST_DYNAMODB
       const staff = await get(staffKey);
       const member = await get('MEMBER#a');
       const lock = await get('FLAT#A');
-      if (scenario === 'double release' || scenario === 'expiry') {
+      if (['double release', 'release between reads', 'expiry'].includes(scenario)) {
         assert.equal(staff.status, 'OPEN');
         assert.equal(staff.labelCode, undefined);
         assert.equal(member.claimedStaffId, undefined);
