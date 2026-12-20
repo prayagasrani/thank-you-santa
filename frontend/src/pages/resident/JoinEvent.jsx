@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { JOIN_BUDGETS, joinEvent } from '../../api/joinEvent';
+import { JOIN_BUDGETS, joinEvent, validFlat } from '../../api/joinEvent';
 import { useAuth } from '../../auth/AuthProvider';
 import { getIdToken } from '../../auth/cognito';
 import Notice from '../../components/Notice';
@@ -14,6 +14,7 @@ export default function JoinEvent() {
   const { account } = useAuth();
   const [flat, setFlat] = useState('');
   const [budget, setBudget] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [joined, setJoined] = useState(null);
@@ -24,7 +25,7 @@ export default function JoinEvent() {
     event.preventDefault();
     if (!enabled || submitting.current) return;
     const problems = {};
-    if (!flat.trim()) problems.flat = 'Enter your flat number.';
+    if (!validFlat(flat)) problems.flat = 'Enter a flat number such as A-101 or 101.';
     if (!JOIN_BUDGETS.includes(Number(budget))) problems.budget = 'Choose your maximum budget.';
     setErrors(problems);
     if (Object.keys(problems).length) return;
@@ -32,9 +33,10 @@ export default function JoinEvent() {
     submitting.current = true;
     setBusy(true);
     try {
-      setJoined(await joinEvent(apiUrl, getIdToken, eventId, { flat, budget }));
+      setJoined(await joinEvent(apiUrl, getIdToken, eventId, { flat, budget, inviteCode }));
+      setInviteCode('');
     } catch (error) {
-      const field = ['flat', 'budget'].includes(error.field) ? error.field : 'general';
+      const field = ['flat', 'budget', 'inviteCode'].includes(error.field) ? error.field : 'general';
       setErrors({ [field]: error.message });
     } finally {
       submitting.current = false;
@@ -55,7 +57,7 @@ export default function JoinEvent() {
     <section className="stack">
       <header className="page-head">
         <h1>Join a gift event</h1>
-        <p>Enter your flat number and the most you’d like to spend.</p>
+        <p>Use the private code your organizer sent for your flat. Choose a maximum budget you’re comfortable with; it’s fixed for this event after you join.</p>
       </header>
       {!enabled && <Notice type="info">Live joining is not enabled here yet. <Link to="/">Return to the home screen</Link>.</Notice>}
       <form className="card form" onSubmit={submit} noValidate>
@@ -74,6 +76,13 @@ export default function JoinEvent() {
             {JOIN_BUDGETS.map(amount => <option key={amount} value={amount}>{rupees(amount)}</option>)}
           </select>
           {errors.budget && <span id="join-budget-error" role="alert">{errors.budget}</span>}
+        </div>
+        <div className="field">
+          <label htmlFor="join-code">Private invite code</label>
+          <input id="join-code" type="password" autoComplete="off" spellCheck={false} value={inviteCode} onChange={e => setInviteCode(e.target.value)} disabled={busy}
+            aria-invalid={Boolean(errors.inviteCode)} aria-describedby="join-code-hint" />
+          <span id="join-code-hint" className="hint">Required for first-time registration or moving flats. Leave blank for an unchanged retry.</span>
+          {errors.inviteCode && <span role="alert">{errors.inviteCode}</span>}
         </div>
         <div><button className="button button-primary" disabled={!enabled || busy}>{busy ? 'Joining…' : 'Join event'}</button></div>
       </form>
