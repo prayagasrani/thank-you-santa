@@ -127,7 +127,11 @@ function createHandler(send, table) {
         if (wish.price !== expectedPrice) {
           return failure(409, 'CONFLICT', 'The price changed. Refresh the list and confirm again.', 'expectedPrice');
         }
-        if (replay) return reply(201, { gift: giftFor(staff, wish, staff.labelCode, staff.expiresAt) });
+        if (replay) {
+          const gift = giftFor(staff, wish, staff.labelCode, staff.expiresAt);
+          gift.canRelease = event.phase === 'PICKING' && !pickingClosed(event);
+          return reply(201, { gift });
+        }
         if (member.claimedStaffId || lock?.userId === claims.sub) {
           return failure(409, 'ALREADY_HAVE_GIFT', 'You are already buying a gift.');
         }

@@ -205,15 +205,24 @@ test('only the original resident can replay an active claim for the exact wish',
   const staff = { ...rows['STAFF#meena'], status: 'CLAIMED', claimedBy: 'a',
     claimedWishId: 'cap', labelCode: 'THANKS-12', expiresAt };
   let writes = 0;
+  const data = { ...rows, 'STAFF#meena': staff };
   const handler = createHandler((op, params) => {
     if (op !== 'get') writes++;
-    return { Item: params.Key.SK === 'STAFF#meena' ? staff : rows[params.Key.SK] };
+    return { Item: data[params.Key.SK] };
   });
   const replay = await handler(request());
   assert.equal(replay.statusCode, 201);
   const { gift } = JSON.parse(replay.body);
   assert.equal(gift.expiresAt, expiresAt);
   assert.equal(gift.labelCode, staff.labelCode);
+  assert.equal(gift.canRelease, true);
+  for (const event of [{ phase: 'ASSIGNED' }, { phase: 'PICKING', giftDeadline: '2020-01-01' }]) {
+    data.META = event;
+    const closed = await handler(request());
+    assert.equal(closed.statusCode, 201);
+    assert.deepEqual(JSON.parse(closed.body).gift, { ...gift, canRelease: false });
+  }
+  data.META = rows.META;
   const changed = await handler(request('a', 'meena', 'cap', 449));
   assert.equal(changed.statusCode, 409);
   assert.equal(JSON.parse(changed.body).error.details.field, 'expectedPrice');
