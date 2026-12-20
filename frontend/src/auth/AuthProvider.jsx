@@ -13,7 +13,7 @@ async function readAccount() {
   const profile = tokens?.idToken?.payload;
   if (!profile) return null;
   const name = typeof profile.name === 'string' ? profile.name.trim() : '';
-  return { name: name || (typeof profile.email === 'string' ? profile.email : 'Participant') };
+  return { id: typeof profile.sub === 'string' ? profile.sub : null, name: name || (typeof profile.email === 'string' ? profile.email : 'Participant') };
 }
 
 export default function AuthProvider({ children }) {
