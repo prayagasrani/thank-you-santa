@@ -28,9 +28,9 @@ Every error from the app has the same shape:
 |---|---|
 | 400 | `VALIDATION_ERROR`, `INVALID_JSON`, `CONSENT_REQUIRED`, `TOO_MANY_WISHES`, `NEEDS_AFFORDABLE_WISH`, `OVER_BUDGET` |
 | 401 | `UNAUTHORIZED` |
-| 403 | `NOT_ORGANIZER`, `NOT_A_MEMBER` |
+| 403 | `INVALID_INVITE`, `NOT_ORGANIZER`, `NOT_A_MEMBER` |
 | 404 | `EVENT_NOT_FOUND`, `STAFF_NOT_FOUND`, `WISH_NOT_FOUND`, `LABEL_NOT_FOUND` |
-| 409 | `NO_GIFT`, `ALREADY_TAKEN`, `FLAT_ALREADY_CLAIMED`, `ALREADY_HAVE_GIFT`, `CANNOT_RELEASE`, `ALREADY_RECEIVED`, `CONFLICT` |
+| 409 | `GIFT_ACTIVE`, `FLAT_ALREADY_REGISTERED`, `JOIN_CLOSED`, `NO_GIFT`, `ALREADY_TAKEN`, `FLAT_ALREADY_CLAIMED`, `ALREADY_HAVE_GIFT`, `CANNOT_RELEASE`, `ALREADY_RECEIVED`, `CONFLICT` |
 | 500 | `INTERNAL` |
 
 ### Rules
@@ -186,16 +186,26 @@ Errors: `NOT_ORGANIZER`.
 
 ## Residents
 
+### `POST /events/{eventId}/flat-invites` (organizer only)
+
+Send `{"flat":"A-101"}` during picking. On success (201), privately give the returned `inviteCode` to the verified resident. Anyone holding it can register that flat. Keep it out of group messages, URLs and logs. Issuing again invalidates the previous code. Codes work only during picking and are consumed once.
+
+If occupied, 409 `FLAT_ALREADY_REGISTERED` includes organizer-only `error.details` with `displayName`, `flat` and `registrationId`. Verify the dispute before submitting `{"flat":"A-101","replaceRegistration":"<registrationId>"}`. This permanently removes the reviewed membership and reserves a new code in one transaction. A stale review returns 409 `CONFLICT`. A linked gift blocks removal (409 `GIFT_ACTIVE`). Release or expire a self-pick first. Received gifts remain protected.
+
 ### `POST /events/{eventId}/join`: join or update my details
 ```json
-{ "flat": "A-101", "budget": 500, "displayName": "Arjun" }
+{ "flat": "A-101", "budget": 500, "displayName": "Arjun", "inviteCode": "<private code>" }
 ```
-- `displayName` is optional; the default is the name from sign-in.
+- New joins and moves require the destination flat’s code (403 `INVALID_INVITE` if missing or invalid). Existing members can retry or edit their name without it.
+- Optional `displayName` accepts 1–100 characters after trimming. Omit it to retain the existing name or default to the sign-in name on first join.
+- Each event allows one membership per flat. Enter a string of letters or digits with optional spaces, hyphens or slashes (up to 16 characters excluding spaces, including at least one digit from 1 through 9). Numeric flats like `"101"` are valid. `A101`, `a-101`, `A 101` and `A/101` identify the same flat. Alternate spellings preserve the original stored format.
+- Registration and edits close when picking ends (including midnight IST after the gift deadline). Unchanged retries still return the existing membership.
+- Changing flats transfers the registration atomically. Releasing a gift or letting it expire keeps the flat registered.
 - `flat` is stored upper-case without spaces (`" a-101 "` → `"A-101"`).
 - The first join fixes the budget for this event. Repeat joins must preserve it. The flat can't change while holding a gift.
 
 `200` → `{ "event": Event, "membership": Membership }`
-Errors: `EVENT_NOT_FOUND`, `VALIDATION_ERROR` (`details.field` is `flat` or `budget`).
+Errors: `EVENT_NOT_FOUND`, `VALIDATION_ERROR` (flat, budget or displayName), `FLAT_ALREADY_REGISTERED` (409, flat), `JOIN_CLOSED` (409), `CONFLICT` (409, retry).
 
 ### `GET /events/{eventId}/me`: my status and my gift
 `200` → `{ "event": Event, "membership": Membership | null, "gift": Gift | null }`
@@ -268,7 +278,7 @@ The staff member becomes available to eligible residents again. The resident and
 | 400 | `VALIDATION_ERROR` | Supply `labelCode` in the form `THANKS-12`. |
 | 403 | `NOT_A_MEMBER` | Join this event first. |
 | 404 | `EVENT_NOT_FOUND` | The event does not exist. |
-| 409 | `NO_GIFT` | There is no current gift, including after a successful release. |
+| 409 | `GIFT_ACTIVE`, `FLAT_ALREADY_REGISTERED`, `JOIN_CLOSED`, `NO_GIFT` | There is no current gift, including after a successful release. |
 | 409 | `CANNOT_RELEASE` | Picking closed or the gift is ineligible, including received, assigned or group gifts. |
 | 409 | `CONFLICT` | Refresh and confirm the current gift before trying again. |
 
@@ -307,7 +317,7 @@ A group uses one label for the complete gift. One receipt counts once toward das
 | HTTP | Code | Meaning |
 |---|---|---|
 | 400 | `INVALID_JSON` / `VALIDATION_ERROR` | Send a JSON body with a valid `labelCode`. |
-| 403 | `NOT_ORGANIZER` | Only the organizer can record delivery. |
+| 403 | `INVALID_INVITE`, `NOT_ORGANIZER` | Only the organizer can record delivery. |
 | 404 | `EVENT_NOT_FOUND` / `LABEL_NOT_FOUND` | The event or current label was not found. Check the event and label. |
 | 409 | `ALREADY_RECEIVED` | Delivery was already recorded. The original receipt timestamp is unchanged. |
 | 409 | `CONFLICT` | Refresh the dashboard and verify the gift before trying again. |
@@ -324,6 +334,7 @@ A group uses one label for the complete gift. One receipt counts once toward das
 | POST | `/events/{eventId}/staff` | organizer |
 | POST | `/events/{eventId}/staff/{staffId}/wishes` | organizer |
 | GET | `/events/{eventId}/staff` | organizer |
+| POST | `/events/{eventId}/flat-invites` | organizer |
 | POST | `/events/{eventId}/join` | anyone signed in |
 | GET | `/events/{eventId}/me` | anyone signed in |
 | GET | `/events/{eventId}/wishes` | member |
