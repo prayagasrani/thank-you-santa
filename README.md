@@ -3,6 +3,25 @@
 > Residents of a building give the staff who work through winter a gift those staff actually asked for.
 > The app makes sure everyone gets exactly one gift, even the people with expensive wishes.
 
+**🎅 Live app:** https://thank-you-santa.amplify.app
+**🎬 Demo video (3 min):** https://youtu.be/A1tATNg4mqs
+
+[![Watch the Thank-You Santa demo video](docs/screenshots/video-thumbnail.png)](https://youtu.be/A1tATNg4mqs)
+
+## Built on AWS
+
+| Service | What it does here |
+|---|---|
+| AWS Amplify Hosting | Hosts the React app and redeploys it on every merge to `main` |
+| Amazon Cognito | Sign-up, email verification and sign-in |
+| Amazon API Gateway | HTTP API; a Cognito JWT authorizer rejects unsigned requests |
+| AWS Lambda | One Node.js function per action, with shared code in Lambda layers |
+| Amazon DynamoDB | Single-table design; conditional transactions stop double gifts |
+| Amazon EventBridge | Resumes an interrupted "Fill the gaps" run every minute |
+| AWS SAM / CloudFormation | The whole backend is defined in `backend/template.yaml` |
+
+Full details, diagrams and design choices: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Try the local demo
 
 1. Choose **Maya** on the sign-in screen. Pick a wish and select **I’ll get this one**. **My gift** shows the code to write on the package. You can release an individual gift before reception receives it.
@@ -33,7 +52,7 @@ The demo shares event data across tabs in the same browser. Refresh the dashboar
 
 ![Organizer dashboard showing reception progress and matching results](docs/screenshots/organizer.png)
 
-## Planned workflow
+## How it works
 
 1. **Setup.** The organizer creates an event (gift deadline and handover date). They talk to each staff member, get their consent and record 1–3 wishes. At least one wish must cost ₹500 or less.
 2. **Residents join.** The invite link goes to the building's WhatsApp group. The organizer verifies each flat and privately shares its single-use code. One resident per flat can join each event. Residents sign in, enter their flat number and choose a fixed maximum budget (₹300 or multiples of ₹500 up to ₹5,000).
@@ -51,20 +70,24 @@ React app (AWS Amplify Hosting)
    ▼
 Amazon API Gateway (HTTP API, Cognito JWT authorizer)
    ▼
-AWS Lambda (Node.js, one function per action)
+AWS Lambda (Node.js, one function per action) ◄── Amazon EventBridge (matching recovery)
    ▼
 Amazon DynamoDB (single table)
 ```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagrams, all 13 API routes and the data records.
 
 ## Repository layout
 
 | Folder | Contents |
 |---|---|
 | `frontend/` | React app: resident and organizer screens |
-| `backend/` | AWS SAM template (`template.yaml`) and Lambda functions |
-| `docs/` | API reference and data model |
+| `backend/` | AWS SAM template (`template.yaml`), Lambda functions, layers and tests |
+| `backend/scripts/` | `seed-demo.mjs`: creates demo accounts and a ready-to-present event on AWS |
+| `docs/` | Architecture, API reference, data model and screenshots |
 
 Key documents:
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app is built on AWS, with diagrams.
 - [docs/API.md](docs/API.md): every endpoint, its request and its response. Frontend and backend both follow this file.
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md): DynamoDB table design.
 
@@ -94,7 +117,26 @@ Open http://localhost:5173. Without Cognito configuration, the app offers **demo
 
 To use real sign-in, copy `frontend/.env.example` to `frontend/.env`, set `VITE_USER_POOL_ID` and `VITE_USER_POOL_CLIENT_ID` from the AWS stack outputs, and restart Vite. The example also lists `VITE_AWS_REGION` and `VITE_API_URL` for API integration. Never put passwords in these variables. New users create an account, verify their email with a code, and then sign in.
 
-With Cognito and `VITE_API_URL` configured, choose **I’m the organizer → Create event** to save an event to AWS. Choose **Add staff to this event** after creating it, or enter an existing AWS event ID on **Add staff and wishes on AWS**. Staff registration saves the initial wishes to that event and displays the saved staff ID. Resident joining, browsing wishes, and claiming are not connected to AWS yet. Without those settings, the organizer can still edit the sample event in the browser. A failed live submission is not saved to the demo.
+With Cognito and `VITE_API_URL` configured, the whole flow runs on AWS: creating events, adding staff and wishes, flat invites, joining, browsing wishes, claiming and releasing gifts, **Fill the gaps**, and reception check-in. Each live screen has a switch in `frontend/.env.example` (`VITE_ENABLE_LIVE_*` and `VITE_ENABLE_MY_EVENTS`). Without those settings, the app falls back to the local demo with sample data in the browser.
+
+## Demo data
+
+`backend/scripts/seed-demo.mjs` creates an organizer and six resident accounts, an event with five staff and their wishes, and two gifts already picked, all through the live API:
+
+```bash
+cd backend/scripts
+npm install
+node seed-demo.mjs            # add --no-picks to start with nobody having picked
+```
+
+It needs AWS credentials for the account that runs the stack. Each run creates a fresh event and prints the links and logins. Set `DEMO_PASSWORD` to keep the same password between runs.
+
+## Running the tests
+
+```bash
+cd backend && node --test tests/     # Lambda functions, matching and validation
+cd frontend && node --test tests/    # screens and API adapters
+```
 
 ## Working on the code
 
