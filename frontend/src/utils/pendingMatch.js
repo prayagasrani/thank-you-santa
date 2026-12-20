@@ -18,6 +18,12 @@ export function pendingMatchStore(storage, apiUrl, accountId, eventId) {
       storage.setItem(storageKey, key);
       return key;
     },
+    retry(key) {
+      if (typeof key !== 'string' || !validKey.test(key)) throw new Error('Invalid matching retry key');
+      // Replay the original key even if another tab already cleared it.
+      // Don't restore a completed key or replace a newer run in storage.
+      return key;
+    },
     complete(key) {
       if (read() === key) storage.removeItem(storageKey);
     },

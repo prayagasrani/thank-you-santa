@@ -87,8 +87,8 @@ function EventDashboard({ eventId, accountId, onRunning }) {
     setRevision(value => value + 1);
   }
 
-  async function match() {
-    if (submitting.current || loading || (!data && !pendingRun)) return;
+  async function match(retryKey) {
+    if (submitting.current || loading || (!retryKey && (!data || !confirming || readError))) return;
     submitting.current = true;
     setBusy(true);
     onRunning(true);
@@ -100,7 +100,7 @@ function EventDashboard({ eventId, accountId, onRunning }) {
       let key;
       try {
         store = matchStore(accountId, eventId);
-        key = store.begin(() => crypto.randomUUID());
+        key = retryKey ? store.retry(retryKey) : store.begin(() => crypto.randomUUID());
       } catch {
         throw new Error('Enable browser storage before running matching so a retry can resume the same run.');
       }
@@ -137,7 +137,7 @@ function EventDashboard({ eventId, accountId, onRunning }) {
         <section className="card stack" aria-label="Matching status">
           {matchingError && <Notice type="error">{matchingError}</Notice>}
           {result && <Notice type="success">Assigned {result.assigned} gift(s), including {result.groupGifts} group gift(s).</Notice>}
-          {pendingRun && <div><button type="button" className="button button-primary" disabled={busy || loading} onClick={match}>
+          {pendingRun && <div><button type="button" className="button button-primary" disabled={busy || loading} onClick={() => match(pendingRun)}>
             {busy ? 'Matching…' : 'Retry same run'}
           </button></div>}
         </section>
@@ -169,13 +169,13 @@ function EventDashboard({ eventId, accountId, onRunning }) {
               <>
                 <Notice type="warn">This closes resident self-picking and release for this event. Continue only when residents are done choosing.</Notice>
                 <div className="row">
-                  <button type="button" className="button button-primary" disabled={loading || Boolean(readError)} onClick={match}>Close picking and run matching</button>
+                  <button type="button" className="button button-primary" disabled={loading || Boolean(readError)} onClick={() => match()}>Close picking and run matching</button>
                   <button type="button" className="button" onClick={() => setConfirming(false)}>Cancel</button>
                 </div>
               </>
             ) : (
               <div><button type="button" className="button button-primary" disabled={busy || loading || (!pendingRun && Boolean(readError))}
-                onClick={() => pendingRun ? match() : setConfirming(true)}>
+                onClick={() => pendingRun ? match(pendingRun) : setConfirming(true)}>
                 {busy ? 'Matching…' : pendingRun ? 'Retry same run' : 'Fill the gaps'}
               </button></div>
             )}

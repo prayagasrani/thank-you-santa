@@ -29,6 +29,21 @@ test('reopening the dashboard reuses the pending key until confirmation', () => 
   assert.equal(open().begin(() => 'second-run'), 'second-run');
 });
 
+test('a retry replays the original key after another tab clears it', () => {
+  const { storage } = fixture();
+  const first = pendingMatchStore(storage, origin, 'organizer', 'event');
+  const second = pendingMatchStore(storage, origin, 'organizer', 'event');
+  const original = first.begin(() => 'original-run');
+  second.complete(original);
+  assert.equal(first.retry(original), original);
+  assert.equal(second.read(), null);
+
+  second.begin(() => 'new-run');
+  assert.equal(first.retry(original), original);
+  first.complete(original);
+  assert.equal(second.read(), 'new-run');
+});
+
 test('pending keys are scoped to API URL, organizer, and event', () => {
   const { storage } = fixture();
   pendingMatchStore(storage, origin, 'organizer', 'event').begin(() => 'first-run');
