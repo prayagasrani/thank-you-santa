@@ -1,3 +1,4 @@
+import WinterHeader from '../../components/WinterHeader';
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { issueFlatInvite, validFlat } from '../../api/joinEvent';
@@ -48,10 +49,10 @@ export default function FlatInvites() {
 
   return (
     <section className="stack">
-      <header className="page-head">
+      <WinterHeader>
         <h1>Issue a flat invite</h1>
         <p>Issue a one-time code for a resident you’ve verified. Issuing a new code for the same flat invalidates any previous unused code.</p>
-      </header>
+      </WinterHeader>
       {!enabled && <Notice>Live invites aren’t enabled here yet.</Notice>}
       <form className="card form" onSubmit={submit}>
         <Notice type="error">{error}</Notice>

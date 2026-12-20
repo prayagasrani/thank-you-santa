@@ -1,9 +1,9 @@
 import { rupees } from '../utils/format';
 
 // One staff member on the resident wish list, with their wishes to choose from.
-export default function StaffWishCard({ staff, selectedWishId, onSelect, onClaim, busy, disabled }) {
+export default function StaffWishCard({ staff, selectedWishId, onSelect, onClaim, busy, disabled, children }) {
   return (
-    <article className="card wish-card">
+    <article className="card wish-card" data-wish-staff>
       <div className="card-head">
         <span className="avatar" aria-hidden="true">{staff.name[0]}</span>
         <div>
@@ -31,15 +31,17 @@ export default function StaffWishCard({ staff, selectedWishId, onSelect, onClaim
               checked={selectedWishId === wish.id}
               onChange={() => onSelect(wish.id)}
             />
-            <span className="wish-item">{wish.item}</span>
-            <span className="wish-price">{rupees(wish.price)}</span>
+            <span className="wish-item">{wish.item}{wish.note && <small className="wish-note">{wish.note}</small>}</span>
+            <span className="wish-price">{wish.approximate && "≈ "}{rupees(wish.price)}</span>
           </label>
         ))}
       </fieldset>
 
-      <button className="button button-primary" onClick={onClaim} disabled={disabled || busy}>
-        {busy ? 'Claiming…' : 'I’ll get this one'}
-      </button>
+      {onClaim ? (
+        <button className="button button-primary" onClick={onClaim} disabled={disabled || busy}>
+          {busy ? 'Claiming…' : 'I’ll get this one'}
+        </button>
+      ) : children}
     </article>
   );
 }

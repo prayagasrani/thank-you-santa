@@ -1,3 +1,4 @@
+import WinterHeader from '../../components/WinterHeader';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { JOIN_BUDGETS, joinEvent, validFlat } from '../../api/joinEvent';
@@ -88,10 +89,10 @@ function EventRegistration({ eventId }) {
 
     {checking && <p role="status">Checking your event membership…</p>}
     {!checking && (!joined || editing) && <section className="stack">
-      <header className="page-head">
+      <WinterHeader>
         <h1>{editing ? 'Edit membership' : 'Join a gift event'}</h1>
         <p>Use the private code your organizer sent for your flat. Choose a maximum budget you’re comfortable with; it’s fixed for this event after you join.</p>
-      </header>
+      </WinterHeader>
       {!enabled && <Notice type="info">Live joining is not enabled here yet. <Link to="/">Return to the home screen</Link>.</Notice>}
       <form className="card form" onSubmit={submit} noValidate>
         <Notice type="error">{errors.general || readError}</Notice>

@@ -1,3 +1,4 @@
+import WinterHeader from '../components/WinterHeader';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
@@ -39,7 +40,10 @@ export default function MyEvents() {
 
   return (
     <section className="stack">
-      <header className="page-head"><h1>My Events</h1><p>Choose an event to manage it or see your gift.</p></header>
+      <WinterHeader>
+        <h1>My Events</h1>
+        <p>Choose an event to manage it or see your gift.</p>
+      </WinterHeader>
       <div className="row">
         <OrganizerAction to="/organizer/event">Create event</OrganizerAction>
         <button type="button" className="button" onClick={refresh}>Refresh events</button>
@@ -47,10 +51,12 @@ export default function MyEvents() {
       <Notice type="error">{error}</Notice>
       {!events && !error && <p role="status">Loading your events…</p>}
       {(events || created) && <>
-        <EventList title="Events you organize" empty="You haven’t created an event yet." events={created && !events?.organizing.some(event => event.eventId === created.eventId) ? [created, ...(events?.organizing ?? [])] : (events?.organizing ?? [])}
-          select={id => setQuery({ eventId: id, view: 'organizer' }, { state })} />
-        <EventList title="Events you joined" empty="You haven’t joined an event yet. Open the link your organizer sent you." events={events?.joined.map(item => item.event) ?? []}
-          select={id => setQuery({ eventId: id, view: 'resident' }, { state })} />
+        <div className="dashboard-actions">
+          <EventList title="Events you organize" empty="You haven’t created an event yet." events={created && !events?.organizing.some(event => event.eventId === created.eventId) ? [created, ...(events?.organizing ?? [])] : (events?.organizing ?? [])}
+            select={id => setQuery({ eventId: id, view: 'organizer' }, { state })} />
+          <EventList title="Events you joined" empty="You haven’t joined an event yet. Open the link your organizer sent you." events={events?.joined.map(item => item.event) ?? []}
+            select={id => setQuery({ eventId: id, view: 'resident' }, { state })} />
+        </div>
       </>}
       {eventId && <SelectedEvent key={JSON.stringify([eventId, view])} eventId={eventId} view={view} revision={revision} />}
     </section>

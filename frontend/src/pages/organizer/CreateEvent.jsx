@@ -1,3 +1,4 @@
+import WinterHeader from '../../components/WinterHeader';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createEvent, todayInIndia, validateEvent } from '../../api/createEvent';
@@ -58,10 +59,10 @@ export default function CreateEvent() {
 
   return (
     <section className="stack">
-      <header className="page-head">
+      <WinterHeader>
         <h1>Create event</h1>
         <p>This saves a real event to AWS. Dates use India Standard Time.</p>
-      </header>
+      </WinterHeader>
       <form className="card form" onSubmit={submit} noValidate>
         <Notice type="error">{errors.general}</Notice>
         {fields.map(([key, label, type]) => (

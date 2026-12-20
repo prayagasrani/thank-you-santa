@@ -1,3 +1,4 @@
+import WinterHeader from '../../components/WinterHeader';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
@@ -80,12 +81,12 @@ function DemoGift() {
 
   return (
     <div className="stack">
-      <div className="page-head">
+      <WinterHeader>
         <h1>My gift</h1>
         <p>
           {received ? 'Reception has the gift for' : 'You’re getting a gift for'} <strong>{gift.staffName}</strong> · {gift.staffRole}
         </p>
-      </div>
+      </WinterHeader>
 
       {notice && (
         <Notice type={notice.type} onClose={() => setNotice(null)}>

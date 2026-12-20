@@ -1,3 +1,5 @@
+import Sleigh from '../../components/Sleigh';
+import WinterHeader from '../../components/WinterHeader';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { organizerDashboardApi } from '../../api/organizerDashboard';
@@ -21,12 +23,13 @@ export default function LiveDashboard() {
   const [running, setRunning] = useState(false);
 
   return (
-    <section className="stack">
-      <header className="page-head">
+    <section className="stack live-dashboard">
+      <Sleigh />
+      <WinterHeader>
         <h1>Organizer dashboard</h1>
-        <p>Track gifts and fill gaps for an event you own on AWS.</p>
+        <p>Track gift deliveries and find staff still waiting for a gift.</p>
         <Link to="/organizer">Back to organizer setup</Link>
-      </header>
+      </WinterHeader>
       {!liveDashboardEnabled && <Notice>Live dashboard and matching aren’t enabled here yet.</Notice>}
       <form key={eventId} className="card form" onSubmit={e => {
         e.preventDefault();
@@ -205,18 +208,20 @@ function EventDashboard({ eventId, accountId, onRunning }) {
           <section className="stack" aria-labelledby="live-staff-heading">
             <h2 id="live-staff-heading">Staff gift status</h2>
             {!data.staff.length && <p>No staff have been added to this event.</p>}
-            {data.staff.map(member => (
-              <article className="card staff-row" key={member.staffId}>
-                <div className="staff-row-head">
-                  <div><h3>{member.displayName}</h3><p className="muted">{member.role}</p></div>
-                  <span className={`badge badge-${member.status.toLowerCase()}`}>{counts[member.status.toLowerCase()] ?? member.status}</span>
-                </div>
-                {member.labelCode && <p>Drop-off code: <strong>{member.labelCode}</strong></p>}
-                {member.status === 'OPEN' && member.wishes?.length < 3 && (
-                  <div><Link className="button button-small" to={`/organizer/wishes/new?${new URLSearchParams({ eventId, staffId: member.staffId })}`}>Add another wish</Link></div>
-                )}
-              </article>
-            ))}
+            {data.staff.length > 0 && <div className="staff-grid">
+              {data.staff.map(member => (
+                <article className="card staff-row" key={member.staffId}>
+                  <div className="staff-row-head">
+                    <div><h3>{member.displayName}</h3><p className="muted">{member.role}</p></div>
+                    <span className={`badge badge-${member.status.toLowerCase()}`}>{counts[member.status.toLowerCase()] ?? member.status}</span>
+                  </div>
+                  {member.labelCode && <p className="staff-label">Drop-off code: <strong>{member.labelCode}</strong></p>}
+                  {member.status === 'OPEN' && member.wishes?.length < 3 && (
+                    <div><Link className="button button-small" to={`/organizer/wishes/new?${new URLSearchParams({ eventId, staffId: member.staffId })}`}>Add another wish</Link></div>
+                  )}
+                </article>
+              ))}
+            </div>}
           </section>
         </>
       )}

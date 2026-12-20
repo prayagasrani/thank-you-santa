@@ -1,3 +1,4 @@
+import StaffWishCard from '../../components/StaffWishCard';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { residentApi } from '../../api/residentGifts';
 import { getIdToken } from '../../auth/cognito';
@@ -187,28 +188,41 @@ export default function LiveWishes({ apiUrl, eventId, initialGift = null }) {
         <p>{list.closed ? 'Gift selection has closed.' : `${list.staff.length} available · Budget up to ${rupees(list.budget)}`}</p>
         {!list.closed && !list.staff.length && <p>No open wishes fit your budget right now.</p>}
         {!claimsEnabled && <p>Live claiming isn’t enabled yet.</p>}
-        {!list.closed && <div className="stack" ref={cards}>{list.staff.map(staff => (
-          <article className="card stack" key={staff.staffId} data-wish-staff>
-            <div><h3>{staff.displayName}</h3><p className="muted">{staff.role}</p></div>
-            {staff.wishes.map(wish => (
-              <div className="row" key={wish.wishId}>
-                <span>{wish.title} · <span aria-label={`Approximately ${rupees(wish.price)}`}>~{wish.price.toLocaleString('en-IN')}</span>{wish.note && ` · ${wish.note}`}</span>
-                {claimsEnabled && <button className="button button-small" disabled={busy || Boolean(blocked || listError)} onClick={() => {
+        {!list.closed && <div className="wish-grid" ref={cards}>
+          {list.staff.map(staff => {
+            const selected = !invalidChoice && choice?.staffId === staff.staffId;
+            return (
+              <StaffWishCard
+                key={staff.staffId}
+                staff={{
+                  id: staff.staffId,
+                  name: staff.displayName,
+                  role: staff.role,
+                  wishes: staff.wishes.map(wish => ({
+                    id: wish.wishId, item: wish.title, price: wish.price, note: wish.note, approximate: true
+                  }))
+                }}
+                selectedWishId={selected ? choice.wishId : null}
+                busy={busy}
+                disabled={!claimsEnabled || Boolean(blocked || listError || statusError)}
+                onSelect={id => {
+                  const wish = staff.wishes.find(item => item.wishId === id);
                   setMessage('');
                   setChoice({ staffId: staff.staffId, name: staff.displayName, ...wish });
-                }}>Choose</button>}
-              </div>
-            ))}
-          </article>
-        ))}</div>}
-        {choice && !invalidChoice && !list.closed && <section className="card stack" aria-labelledby="confirm-live-heading">
-          <h3 id="confirm-live-heading">Confirm your gift</h3>
-          <p>{choice.title} for {choice.name} at {rupees(choice.price)}.</p>
-          <div className="row">
-            <button className="button button-primary" disabled={busy || Boolean(blocked || listError)} onClick={confirm}>{busy ? 'Claiming…' : 'Confirm gift'}</button>
-            <button className="button" disabled={busy} onClick={() => setChoice(null)}>Cancel</button>
-          </div>
-        </section>}
+                }}
+              >
+                {selected && <section className="stack" aria-labelledby="confirm-live-heading">
+                  <h3 id="confirm-live-heading">Confirm your gift</h3>
+                  <p>{choice.title} for {choice.name} at {rupees(choice.price)}.</p>
+                  <div className="row">
+                    <button className="button button-primary" disabled={busy || Boolean(blocked || listError || statusError)} onClick={confirm}>{busy ? 'Claiming…' : 'Confirm gift'}</button>
+                    <button className="button" disabled={busy} onClick={() => setChoice(null)}>Cancel</button>
+                  </div>
+                </section>}
+              </StaffWishCard>
+            );
+          })}
+        </div>}
       </>}
     </section>
   );

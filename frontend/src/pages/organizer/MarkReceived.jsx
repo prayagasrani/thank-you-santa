@@ -1,3 +1,4 @@
+import WinterHeader from '../../components/WinterHeader';
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { markReceived, normalizeLabel, validLabel } from '../../api/markReceived';
@@ -43,10 +44,10 @@ export default function MarkReceived() {
 
   return (
     <section className="stack">
-      <header className="page-head">
+      <WinterHeader>
         <h1>Mark gift received</h1>
         <p>Enter the label printed on the gift when it arrives at reception. Recording a delivery is final.</p>
-      </header>
+      </WinterHeader>
       {!liveEventEnabled && <Notice>Check-in needs a live AWS event and Cognito sign-in. Demo data won’t be changed.</Notice>}
       <form className="card form" onSubmit={submit}>
         <Notice type={notice?.type}>{notice?.text}</Notice>

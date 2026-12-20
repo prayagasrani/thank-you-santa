@@ -214,9 +214,14 @@ a { color: var(--green); }
 .tab, .chip, .nav a, .nav button { min-height: 44px; }
 .nav a { display: inline-flex; align-items: center; }
 .nav button { text-align: left; }
-.stack, .form, .field, .wish-row { min-width: 0; }
-.stack, .form, .field { grid-template-columns: minmax(0, 1fr); }
-.field input, .field select, .wish-row input { min-width: 0; }
+.stack, .form, .field, .wish-row, .row, .card, .card-head > div, .staff-wishes { min-width: 0; }
+.stack, .form, .field, .staff-wishes, .wish-options { grid-template-columns: minmax(0, 1fr); }
+/* Keep native controls and nested cards within their parent’s content width. */
+.field :is(input, select, textarea), .button, .row > *, .card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.button, .link-button, .chip { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   .container { padding-bottom: 24px; }
   .row .button { width: 100%; }
@@ -240,7 +245,7 @@ a { color: var(--green); }
   .staff-row-head { flex-wrap: wrap; }
   .staff-row-head strong { flex: 1; }
   .card > .button, .gift-label .button { width: 100%; }
-  .nav, .nav button, .wish-options, .card-head > div { min-width: 0; }
+  .nav, .nav button, .wish-options { min-width: 0; }
   .nav button { overflow-wrap: anywhere; }
   .nav { width: 100%; }
   .nav:empty { display: none; }
@@ -460,7 +465,8 @@ button.snow-switch[aria-pressed="false"] { background: transparent; color: #acc4
 .footer { background: transparent; }
 .container:not(.landing):has(.wish-grid) { max-width: 1060px; }
 main.container.stack { max-width: 540px; padding-top: 8vh; }
-.winter-banner h1 { color: inherit; }
+.card.winter-banner { color: white; }
+.winter-banner h1 { color: white; margin: 0 0 6px; }
 .app[data-role="resident"] .winter-banner h2 { color: #fff; }
 .winter-banner .row { margin-top: 14px; }
 .container > .winter-banner { margin-bottom: 28px; }
@@ -484,7 +490,7 @@ main.container.stack { max-width: 540px; padding-top: 8vh; }
   opacity: .78;
   filter: drop-shadow(0 0 4px #ffc673);
 }
-.container:has(> .dashboard) { max-width: 960px; padding-top: 22px; }
+.container:has(> .dashboard, > .live-dashboard) { max-width: 960px; padding-top: 22px; }
 .dashboard, .dashboard-actions { gap: 16px; }
 .dashboard .card.stack { padding: 18px; gap: 12px; }
 .dashboard .button { padding: 8px 14px; }
@@ -649,4 +655,14 @@ main.container.stack { max-width: 540px; padding-top: 8vh; }
     align-self: flex-end; width: auto; padding: 7px 16px;
     border-radius: 10px; box-shadow: none;
   }
+}
+
+.winter-banner > a { color: white; margin-top: 10px; }
+.wish-item .wish-note { display: block; color: var(--muted); font-weight: 400; }
+.dashboard-actions .card { align-content: start; }
+@media (max-width: 600px) {
+  header.winter-banner { padding-right: 16px; }
+  header.winter-banner .village { width: 28%; }
+  header.winter-banner h1 { padding-right: 30%; }
+  header.winter-banner p { padding-right: 30%; }
 }

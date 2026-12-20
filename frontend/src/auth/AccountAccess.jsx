@@ -1,3 +1,5 @@
+import AppShell from '../components/AppShell';
+import Postcard from '../components/Postcard';
 import { useState } from 'react';
 import { confirmSignUp, resendSignUpCode, signIn, signUp } from 'aws-amplify/auth';
 import Notice from '../components/Notice';
@@ -86,35 +88,34 @@ export default function AccountAccess({ onSignedIn }) {
   }
 
   return (
-    <main className="container stack">
-      <header className="page-head">
-        <h1>Thank-You Santa</h1>
-        <p>Sign in to take part. Event and gift data are still local to this browser.</p>
-      </header>
-      <form className="card form" onSubmit={submit}>
-        <h2>{verifying ? 'Verify your email' : joining ? 'Create an account' : 'Sign in'}</h2>
-        <Notice type={notice?.type}>{notice?.text}</Notice>
-        {joining && <label className="field">Name<input autoComplete="name" required disabled={busy} value={name} onChange={e => setName(e.target.value)} /></label>}
-        <label className="field">Email<input type="email" autoComplete="username" required disabled={busy} readOnly={verifying} value={email} onChange={e => setEmail(e.target.value)} /></label>
-        {verifying ? (
-          <label className="field">Email verification code<input autoComplete="one-time-code" inputMode="numeric" required disabled={busy} value={code} onChange={e => setCode(e.target.value)} /></label>
-        ) : (
-          <label className="field">Password
-            <input type="password" autoComplete={joining ? 'new-password' : 'current-password'} required disabled={busy} value={password} onChange={e => setPassword(e.target.value)} />
-            {joining && <span className="hint">At least 8 characters, including a lowercase letter and a number.</span>}
-          </label>
-        )}
-        <button className="button button-primary" disabled={busy}>{busy ? 'Please wait…' : verifying ? 'Verify email' : joining ? 'Create account' : 'Sign in'}</button>
-        <div className="row">
-          {verifying && <button type="button" className="button" disabled={busy} onClick={() => run(async () => {
-            await resendSignUpCode({ username: email.trim() });
-            setNotice({ type: 'success', text: 'A new code was sent. Check your email.' });
-          })}>Resend code</button>}
-          <button type="button" className="link-button" disabled={busy} onClick={() => changeMode(mode === 'signin' ? 'signup' : 'signin')}>
-            {mode === 'signin' ? 'Create an account' : 'Back to sign-in'}
-          </button>
-        </div>
-      </form>
-    </main>
+    <AppShell landing>
+      <div className="welcome">
+        <Postcard />
+        <form className="card entry form" onSubmit={submit}>
+          <h2>{verifying ? 'Verify your email' : joining ? 'Create an account' : 'Sign in'}</h2>
+          <Notice type={notice?.type}>{notice?.text}</Notice>
+          {joining && <label className="field">Name<input autoComplete="name" required disabled={busy} value={name} onChange={e => setName(e.target.value)} /></label>}
+          <label className="field">Email<input type="email" autoComplete="username" required disabled={busy} readOnly={verifying} value={email} onChange={e => setEmail(e.target.value)} /></label>
+          {verifying ? (
+            <label className="field">Email verification code<input autoComplete="one-time-code" inputMode="numeric" required disabled={busy} value={code} onChange={e => setCode(e.target.value)} /></label>
+          ) : (
+            <label className="field">Password
+              <input type="password" autoComplete={joining ? 'new-password' : 'current-password'} required disabled={busy} value={password} onChange={e => setPassword(e.target.value)} />
+              {joining && <span className="hint">At least 8 characters, including a lowercase letter and a number.</span>}
+            </label>
+          )}
+          <button className="button button-primary" disabled={busy}>{busy ? 'Please wait…' : verifying ? 'Verify email' : joining ? 'Create account' : 'Sign in'}</button>
+          <div className="row">
+            {verifying && <button type="button" className="button" disabled={busy} onClick={() => run(async () => {
+              await resendSignUpCode({ username: email.trim() });
+              setNotice({ type: 'success', text: 'A new code was sent. Check your email.' });
+            })}>Resend code</button>}
+            <button type="button" className="link-button" disabled={busy} onClick={() => changeMode(mode === 'signin' ? 'signup' : 'signin')}>
+              {mode === 'signin' ? 'Create an account' : 'Back to sign-in'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </AppShell>
   );
 }

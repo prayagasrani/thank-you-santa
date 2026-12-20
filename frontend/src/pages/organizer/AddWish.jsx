@@ -1,3 +1,4 @@
+import WinterHeader from '../../components/WinterHeader';
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getIdToken } from '../../auth/cognito';
@@ -46,7 +47,10 @@ export default function AddWish() {
 
   return (
     <section className="stack">
-      <header className="page-head"><h1>Add another wish</h1><p>Each staff member can have up to three wishes. At least one must cost ₹500 or less.</p></header>
+      <WinterHeader>
+        <h1>Add another wish</h1>
+        <p>Each staff member can have up to three wishes. At least one must cost ₹500 or less.</p>
+      </WinterHeader>
       {!liveEventEnabled && <Notice>This form requires AWS configuration. Demo data won’t be changed.</Notice>}
       <form className="card form" onSubmit={submit}>
         <Notice type={notice?.type}>{notice?.text}</Notice>
