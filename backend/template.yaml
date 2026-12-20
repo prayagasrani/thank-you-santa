@@ -7,10 +7,10 @@ Parameters:
     Type: String
     Default: dev
     Description: Stage name, used in resource names and the API URL
-  AllowedOrigin:
-    Type: String
-    Default: '*'
-    Description: Frontend origin allowed by CORS (set to the Amplify URL once the app is hosted)
+  AllowedOrigins:
+    Type: CommaDelimitedList
+    Default: https://thank-you-santa.amplify.app,https://preview-pppc--thank-you-santa.amplify.app,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173
+    Description: Browser origins allowed to call the API (CORS) - the hosted site, its preview, and local Vite dev and preview servers
 
 Globals:
   Function:
@@ -74,7 +74,7 @@ Resources:
     Properties:
       StageName: !Ref Stage
       CorsConfiguration:
-        AllowOrigins: [!Ref AllowedOrigin]
+        AllowOrigins: !Ref AllowedOrigins
         AllowHeaders: [authorization, content-type, idempotency-key]
         AllowMethods: [GET, POST, DELETE, OPTIONS]
         MaxAge: 600
