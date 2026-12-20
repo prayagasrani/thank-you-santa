@@ -50,7 +50,6 @@ export default function WishList() {
       <div className="page-head">
         <h1>Staff wish list</h1>
         <p>{myGift ? 'You already have a gift. You can still browse open wishes.' :
-          data.budget === 1500 ? 'Choose one gift from any price range.' :
           `Choose one gift up to ${rupees(data.budget)}.`}</p>
       </div>
 

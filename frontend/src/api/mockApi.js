@@ -1,3 +1,4 @@
+import { JOIN_BUDGETS } from './joinEvent.js';
 // Mock backend: behaves like the real API but keeps data in the browser.
 import { seedState } from '../mockData.js';
 import { validateStaff } from '../utils/validation.js';
@@ -106,7 +107,7 @@ export async function signIn({ role, name, flat, budget }) {
   let me = state.residents.find(
     (r) => r.name.toLowerCase() === name.trim().toLowerCase() && r.flat === cleanFlat,
   );
-  if ((!me || budget !== undefined) && ![300, 500, 1000, 1500].includes(Number(budget))) {
+  if ((!me || budget !== undefined) && !JOIN_BUDGETS.includes(Number(budget))) {
     throw new ApiError('INVALID', 'Choose a listed budget.');
   }
   if (!me) {
@@ -223,8 +224,6 @@ const isTaken = (s) => s.status !== 'open';
 const staffClaimedBy = (state, residentId) => state.staff.find((s) => isTaken(s) && s.claimedBy.includes(residentId));
 const residentName = (state, id) => state.residents.find((r) => r.id === id)?.name ?? 'Unknown';
 
-const spendingLimit = resident => resident.budget === 1500 ? Infinity : resident.budget;
-
 // ---------- residents ----------
 export async function listWishes() {
   await wait();
@@ -239,7 +238,7 @@ export async function listWishes() {
       id: s.id,
       name: s.name,
       role: s.role,
-      wishes: s.wishes.filter(w => w.price <= spendingLimit(me)),
+      wishes: s.wishes.filter(w => w.price <= me.budget),
     }));
 
   const visible = open.filter((s) => s.wishes.length > 0);
@@ -267,7 +266,7 @@ export async function claimWish(staffId, wishId) {
   if (s.status !== 'open') throw new ApiError('ALREADY_TAKEN', `${s.name}’s gift was just claimed by someone else.`);
   const wish = s.wishes.find((w) => w.id === wishId);
   if (!wish) throw new ApiError('NOT_FOUND', 'That wish no longer exists.');
-  if (wish.price > spendingLimit(me)) throw new ApiError('OVER_BUDGET', 'That wish is above your budget.');
+  if (wish.price > me.budget) throw new ApiError('OVER_BUDGET', 'That wish is above your budget.');
 
   setClaim(state, s, wish.id, [me.id]);
   save(state);
@@ -386,10 +385,10 @@ export async function fillGaps() {
     const group = [];
     while (needed > 0 && available.length) {
       // Take the smallest sufficient budget, or the largest contribution left.
-      const index = available.findIndex(r => spendingLimit(r) >= needed);
+      const index = available.findIndex(r => r.budget >= needed);
       const [resident] = available.splice(index, 1);
       group.push(resident);
-      needed -= spendingLimit(resident);
+      needed -= resident.budget;
     }
     if (needed > 0) {
       shortfalls.push({ staffId: member.id, displayName: member.name, wishTitle: wish.item, needed });

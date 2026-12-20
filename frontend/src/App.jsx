@@ -47,7 +47,7 @@ function ResidentHome() {
       <section className="card winter-banner">
         <ChristmasVillage />
         <h2>Welcome, {user.name}</h2>
-        <p>Flat {user.flat} · Budget {rupees(user.budget)}{user.budget === 1500 && '+'}</p>
+        <p>Flat {user.flat} · Budget {rupees(user.budget)}</p>
       </section>
       <WishList />
     </>

@@ -5,13 +5,17 @@ import assert from 'node:assert/strict';
 const demo = name => import(`../src/api/mockApi.js?scenario=${name}`);
 const maya = { role: 'resident', name: 'Maya', flat: 'B-304' };
 
-test('the resident list filters wishes and the highest tier allows gifts above ₹1,500', async () => {
+test('the list and claims enforce ₹1,500 and allow a ₹1,800 gift at ₹2,000', async () => {
   const api = await demo('budget');
   await api.signIn(maya);
   const { staff } = await api.listWishes();
   assert.ok(staff.every(s => s.wishes.length && s.wishes.every(w => w.price <= 500)));
   await assert.rejects(api.claimWish('st-meena', 'st-meena-w2'), { code: 'OVER_BUDGET' });
   await api.signIn({ role: 'resident', name: 'Neha', flat: 'B-102' });
+  const limited = await api.listWishes();
+  assert.ok(limited.staff.every(s => s.wishes.every(w => w.price <= 1500)));
+  await assert.rejects(api.claimWish('st-meena', 'st-meena-w2'), { code: 'OVER_BUDGET' });
+  await api.signIn({ role: 'resident', name: 'Neha', flat: 'B-102', budget: 2000 });
   await api.claimWish('st-meena', 'st-meena-w2');
   assert.equal((await api.getMyGift()).wish.price, 1800);
 });

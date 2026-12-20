@@ -5,8 +5,7 @@ import { api, isMock } from '../api';
 import Notice from '../components/Notice';
 import { rupees } from '../utils/format';
 import { useAuth } from '../auth/AuthProvider';
-
-const BUDGETS = [300, 500, 1000, 1500];
+import { JOIN_BUDGETS } from '../api/joinEvent';
 
 export default function SignIn() {
   const navigate = useNavigate();
@@ -102,9 +101,9 @@ export default function SignIn() {
             <div className="field">
               <label htmlFor="budget">How much would you like to spend?</label>
               <select id="budget" value={form.budget} onChange={update('budget')}>
-                {BUDGETS.map((b) => (
+                {JOIN_BUDGETS.map((b) => (
                   <option key={b} value={b}>
-                    {b === 1500 ? '₹1,500+ (no limit)' : 'Up to ' + rupees(b)}
+                    {'Up to ' + rupees(b)}
                   </option>
                 ))}
               </select>
@@ -131,7 +130,7 @@ export default function SignIn() {
           <div className="chips">
             {demoResidents.map((r) => (
               <button key={r.id} className="chip" disabled={busy} onClick={() => submit({ role: 'resident', name: r.name, flat: r.flat })}>
-                <strong>{r.name}</strong><span>{r.flat} · {rupees(r.budget)}{r.budget === 1500 && '+'}</span>
+                <strong>{r.name}</strong><span>{r.flat} · {rupees(r.budget)}</span>
               </button>
             ))}
           </div>

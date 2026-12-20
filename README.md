@@ -9,7 +9,7 @@
 2. Sign out and choose **I’m the organizer** in the same browser. Enter the gift code under **Record a drop-off** and select **Mark received**. The progress bar counts gifts at reception.
 3. Choose **Fill the gaps** to assign open wishes. Review the assignment count, group gifts and any funding gaps. Sign back in as a resident to see their gift.
 
-The demo shares event data across tabs in the same browser. Refresh the dashboard to see changes from another tab. AWS supports sign-in, event creation and adding staff with initial wishes. Resident claims, matching and reception tracking use local demo data.
+The demo shares event data across tabs in the same browser. Refresh the dashboard to see changes from another tab. The [live app](https://thank-you-santa.amplify.app) runs entirely on AWS, including sign-in, event creation, staff and wish management, joining events, gift claims, Fill the gaps and reception check-in. When AWS isn't configured, the local demo uses sample data in your browser.
 
 ## Demo screenshots
 
