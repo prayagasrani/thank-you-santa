@@ -8,6 +8,7 @@ import CreateEvent, { liveEventEnabled } from './pages/organizer/CreateEvent';
 
 import WishList from './pages/resident/WishList';
 import MyGift from './pages/resident/MyGift';
+import JoinEvent from './pages/resident/JoinEvent';
 
 function OrganizerHome() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<SignIn />} />
+        <Route path="/join/:eventId" element={<JoinEvent />} />
         <Route element={<RequireRole role="resident" />}>
           <Route path="/resident" element={<WishList />} />
           <Route path="/resident/my-gift" element={<MyGift />} />
