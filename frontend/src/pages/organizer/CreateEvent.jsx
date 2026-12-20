@@ -46,8 +46,11 @@ export default function CreateEvent() {
       <h1>Event created</h1>
       <Notice type="success">{created.name} was saved to AWS.</Notice>
       <p>Event ID: <strong>{created.eventId}</strong></p>
-      <p>Keep this ID for later. Add Staff and joining aren’t connected to this live event yet.</p>
-      <div><Link className="button" to="/organizer">Back to organizer setup</Link></div>
+      <p>Use this ID to add staff and wishes to this event. Resident joining isn’t connected yet.</p>
+      <div className="row">
+        <Link className="button button-primary" to={`/organizer/staff/new?${new URLSearchParams({ eventId: created.eventId })}`}>Add staff to this event</Link>
+        <Link className="button" to="/organizer">Back to organizer setup</Link>
+      </div>
     </section>
   );
 

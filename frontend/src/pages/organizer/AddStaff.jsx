@@ -1,15 +1,23 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
+import { addLiveStaff } from '../../api/addStaff';
+import { getIdToken } from '../../auth/cognito';
 import Notice from '../../components/Notice';
 import { AFFORDABLE_LIMIT, MAX_WISH_PRICE, MAX_WISHES, LIMITS, formWishes, validateStaff } from '../../utils/validation';
 
+import { liveEventEnabled } from './CreateEvent';
+
+const apiUrl = import.meta.env.VITE_API_URL?.trim();
 const emptyWishes = () => Array.from({ length: MAX_WISHES }, () => ({ item: '', price: '', note: '' }));
 
 export default function AddStaff() {
   const saving = useRef(false);
-  const submissionId = useRef(null);
+  const submission = useRef(null);
   const navigate = useNavigate();
+  const [query] = useSearchParams();
+  const [eventId, setEventId] = useState(() => query.get('eventId') ?? '');
+  const [saved, setSaved] = useState(null);
   const [form, setForm] = useState({ name: '', role: '', consent: false });
   const [wishes, setWishes] = useState(emptyWishes);
   const [error, setError] = useState(null);
@@ -22,7 +30,13 @@ export default function AddStaff() {
   async function submit(e, addAnother) {
     e.preventDefault();
     if (saving.current) return;
-    const input = { ...form, wishes: formWishes(wishes) };
+    setSaved(null);
+    const target = eventId.trim();
+    if (liveEventEnabled && !target) {
+      setError('Enter the event ID from Create Event.');
+      return;
+    }
+    const input = { ...form, name: form.name.trim(), role: form.role.trim(), wishes: formWishes(wishes) };
     const problem = validateStaff(input);
     if (problem) {
       setError(problem);
@@ -32,15 +46,21 @@ export default function AddStaff() {
     setBusy(true);
     setError(null);
     try {
-      // Retain this ID on failure so a retry cannot create a second record.
-      submissionId.current ??= crypto.randomUUID();
-      await api.addStaff({ ...input, submissionId: submissionId.current });
-      submissionId.current = null;
-      if (addAnother) {
+      const payloadKey = JSON.stringify([liveEventEnabled ? target : null, input]);
+      // Retry an unchanged submission with its original ID.
+      if (submission.current?.payloadKey !== payloadKey) {
+        submission.current = { payloadKey, id: crypto.randomUUID() };
+      }
+      const payload = { ...input, submissionId: submission.current.id };
+      const staff = liveEventEnabled
+        ? await addLiveStaff(apiUrl, getIdToken, target, payload)
+        : await api.addStaff(payload);
+      submission.current = null;
+      if (liveEventEnabled) setSaved(staff);
+      if (addAnother || liveEventEnabled) {
         setForm({ name: '', role: '', consent: false });
         setWishes(emptyWishes());
-        setError(null);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0 });
       } else {
         navigate('/organizer');
       }
@@ -56,11 +76,19 @@ export default function AddStaff() {
     <div className="stack">
       <div className="page-head">
         <h1>Add a staff member</h1>
-        <p>Ask what would help this winter. Add at least one wish to register them.</p>
+        <p>{liveEventEnabled ? 'Save staff and their initial wishes to an event you own on AWS.' : 'Demo mode: staff and wishes are saved in this browser only.'}</p>
       </div>
 
+      {saved && <Notice type="success">{saved.displayName} was saved to AWS. Staff ID: {saved.staffId}</Notice>}
       <form className="card form" onSubmit={(e) => submit(e, false)}>
         <Notice type="error" onClose={() => setError(null)}>{error}</Notice>
+        {liveEventEnabled && (
+          <div className="field">
+            <label htmlFor="staff-event-id">AWS event ID</label>
+            <input id="staff-event-id" value={eventId} onChange={(e) => { setEventId(e.target.value); setSaved(null); }} disabled={busy} required aria-describedby="staff-event-hint" />
+            <span id="staff-event-hint" className="hint">Use the ID shown after <Link to="/organizer/event">creating an event</Link>.</span>
+          </div>
+        )}
 
         <div className="field">
           <label htmlFor="staff-name">Name to show (up to {LIMITS.displayName} characters)</label>
