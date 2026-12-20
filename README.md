@@ -64,7 +64,7 @@ Open http://localhost:5173. Without Cognito configuration, the app offers **demo
 
 To use real sign-in, copy `frontend/.env.example` to `frontend/.env`, set `VITE_USER_POOL_ID` and `VITE_USER_POOL_CLIENT_ID` from the AWS stack outputs, and restart Vite. The example also lists `VITE_AWS_REGION` and `VITE_API_URL` for API integration. Never put passwords in these variables. New users create an account, verify their email with a code, and then sign in.
 
-With Cognito and `VITE_API_URL` configured, choose **I’m the organizer → Create event** to save an event to AWS. Keep the event ID shown after saving. Staff registration, joining, wishes, and claiming are not connected to that event yet. Without those settings, the organizer can still edit the sample event in the browser. A failed live submission is not saved to the demo.
+With Cognito and `VITE_API_URL` configured, choose **I’m the organizer → Create event** to save an event to AWS. Choose **Add staff to this event** after creating it, or enter an existing AWS event ID on **Add staff and wishes on AWS**. Staff registration saves the initial wishes to that event and displays the saved staff ID. Resident joining, browsing wishes, and claiming are not connected to AWS yet. Without those settings, the organizer can still edit the sample event in the browser. A failed live submission is not saved to the demo.
 
 ## Working on the code
 

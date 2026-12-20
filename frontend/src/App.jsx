@@ -13,10 +13,10 @@ function OrganizerHome() {
   return (
     <section className="card stack">
       <h1>Organizer setup</h1>
-      <p>{liveEventEnabled ? 'Create a real event on AWS. Adding staff and wishes is still demo-only.' : 'Set up the demo event and record gift wishes from staff who have agreed to take part.'}</p>
+      <p>{liveEventEnabled ? 'Create a real event on AWS or use an existing event ID to add staff and their initial wishes.' : 'Set up the demo event and record gift wishes from staff who have agreed to take part.'}</p>
       <div className="row">
         <Link className="button" to="/organizer/event">{liveEventEnabled ? 'Create event' : 'Event settings'}</Link>
-        <Link className="button" to="/organizer/staff/new">{liveEventEnabled ? 'Add staff and wishes (demo)' : 'Add staff and wishes'}</Link>
+        <Link className="button" to="/organizer/staff/new">{liveEventEnabled ? 'Add staff and wishes on AWS' : 'Add staff and wishes'}</Link>
       </div>
     </section>
   );
